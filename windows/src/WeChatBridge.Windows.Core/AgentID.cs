@@ -36,8 +36,8 @@ public static class AgentIds
 
     public static AgentId? FromRawValue(string raw) => raw switch
     {
-        "chatGPTCodex" => AgentId.ChatGptCodex,
-        "claude" => AgentId.Claude,
+        "chatGPTCodex" or "codex" or "agy" => AgentId.ChatGptCodex,
+        "claude" or "claudeCode" => AgentId.Claude,
         "doubao" => AgentId.Doubao,
         "qwenWork" => AgentId.QwenWork,
         "workBuddy" => AgentId.WorkBuddy,
