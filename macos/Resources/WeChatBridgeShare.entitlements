@@ -13,6 +13,7 @@
 	     the sandbox and this exception grants access to the one shared inbox. -->
 	<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
 	<array>
+		<string>/Library/Application Support/WeChatKB/</string>
 		<string>/Library/Application Support/WeChatBridge/</string>
 	</array>
 </dict>

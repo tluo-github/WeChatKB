@@ -29,7 +29,7 @@
       "id": "wechat-video-download",
       "name": "视频号视频下载",
       "summary": "把视频号分享链接（weixin.qq.com/sph/…）解析并下载为可播放的 mp4。",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "package": "wechat-video-download",
       "supported_agents": [
         "codex",

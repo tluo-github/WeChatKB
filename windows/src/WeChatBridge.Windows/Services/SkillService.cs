@@ -305,7 +305,7 @@ public sealed class SkillService : INotifyPropertyChanged
         var info = await Task.Run(() =>
         {
             var (staging, parsed) = SkillArchive.ExtractToStaging(
-                archivePath, Path.Combine(Path.GetTempPath(), "WeChatBridge"));
+                archivePath, Path.Combine(Path.GetTempPath(), "WeChatKB"));
             try
             {
                 if (_catalog.Skills.Any(s => s.Id == parsed.Id))

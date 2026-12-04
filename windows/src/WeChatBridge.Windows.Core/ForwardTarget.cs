@@ -21,14 +21,21 @@ public sealed record ForwardTarget(
 
 /// <summary>
 /// JSON-file-backed store for user-facing lists that macOS keeps in UserDefaults.
-/// Windows equivalent lives under %LOCALAPPDATA%\WeChatBridge\Config.
+/// Windows equivalent lives under %LOCALAPPDATA%\WeChatKB\Config.
 /// </summary>
 public static class ConfigStore
 {
-    public static string DefaultDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "WeChatBridge",
-        "Config");
+    internal static string DataDirectory { get; } = ResolveDataDirectory(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+
+    public static string DefaultDirectory { get; } = Path.Combine(DataDirectory, "Config");
+
+    private static string ResolveDataDirectory(string localAppData)
+    {
+        var current = Path.Combine(localAppData, "WeChatKB");
+        var legacy = Path.Combine(localAppData, "WeChatBridge");
+        return Directory.Exists(legacy) && !Directory.Exists(current) ? legacy : current;
+    }
 
     public static T? Load<T>(string directory, string fileName)
     {

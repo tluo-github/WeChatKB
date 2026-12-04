@@ -185,9 +185,10 @@ if [ "$(read_plist "$SHARE_ENTITLEMENTS" com.apple.security.app-sandbox)" != "tr
 	echo "$(basename "$SHARE_ENTITLEMENTS") does not enable the App Sandbox" >&2
 	exit 1
 fi
-SHARED_PATH="$(read_plist "$SHARE_ENTITLEMENTS" com.apple.security.temporary-exception.files.home-relative-path.read-write:0)"
-if [ "$SHARED_PATH" != "/Library/Application Support/WeChatBridge/" ]; then
-	echo "$(basename "$SHARE_ENTITLEMENTS") has the wrong local shared path: $SHARED_PATH" >&2
+SHARED_PATHS="com.apple.security.temporary-exception.files.home-relative-path.read-write"
+if [ "$(read_plist "$SHARE_ENTITLEMENTS" "$SHARED_PATHS:0")" != "/Library/Application Support/WeChatKB/" ] ||
+	[ "$(read_plist "$SHARE_ENTITLEMENTS" "$SHARED_PATHS:1")" != "/Library/Application Support/WeChatBridge/" ]; then
+	echo "$(basename "$SHARE_ENTITLEMENTS") must grant access to both local inbox paths" >&2
 	exit 1
 fi
 

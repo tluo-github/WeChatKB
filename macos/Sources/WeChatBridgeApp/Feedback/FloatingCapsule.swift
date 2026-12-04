@@ -47,14 +47,21 @@ enum FloatingCapsule {
     /// frame: a hosting view laid out narrow reports the narrow width it was
     /// given back, which clipped every message longer than the one before it.
     static func measure(_ hosting: NSView) -> NSSize {
-        hosting.frame = NSRect(x: 0, y: 0, width: Metrics.toastMaxWidth * 2, height: 200)
+        hosting.autoresizingMask = [.width, .height]
+        hosting.frame = NSRect(x: 0, y: 0, width: Metrics.toastMaxWidth * 2, height: 1000)
         hosting.layoutSubtreeIfNeeded()
         let fitting = hosting.fittingSize
         let intrinsic = hosting.intrinsicContentSize
-        return NSSize(
+        let measured = NSSize(
             width: max(fitting.width, intrinsic.width),
             height: max(max(fitting.height, intrinsic.height), Metrics.toastMinHeight)
         )
+        // Reset out of the oversized measurement scratch frame immediately;
+        // otherwise NSHostingView stays 720×1000 inside a smaller panel and
+        // SwiftUI's centered root view gets clipped to its bottom-left corner.
+        hosting.frame = NSRect(origin: .zero, size: measured)
+        hosting.layoutSubtreeIfNeeded()
+        return measured
     }
 
     /// The frame a capsule may occupy, never smaller than what it drew.
@@ -69,17 +76,23 @@ enum FloatingCapsule {
         let content = hosting.fittingSize
         // Half a point of slack: a fitting size is the result of layout
         // arithmetic, not an integer.
-        guard content.width > frame.width + 0.5 || content.height > frame.height + 0.5 else {
-            return frame
-        }
-        assertionFailure("floating capsule content \(content) does not fit \(frame.size)")
-        return NSRect(
-            origin: frame.origin,
-            size: NSSize(
-                width: max(frame.width, content.width),
-                height: max(frame.height, content.height)
+        let result: NSRect
+        if content.width > frame.width + 0.5 || content.height > frame.height + 0.5 {
+            assertionFailure("floating capsule content \(content) does not fit \(frame.size)")
+            result = NSRect(
+                origin: frame.origin,
+                size: NSSize(
+                    width: max(frame.width, content.width),
+                    height: max(frame.height, content.height)
+                )
             )
-        )
+        } else {
+            result = frame
+        }
+        hosting.autoresizingMask = [.width, .height]
+        hosting.frame = NSRect(origin: .zero, size: result.size)
+        hosting.layoutSubtreeIfNeeded()
+        return result
     }
 
     /// The usable area of the screen with the menu bar. `visibleFrame` already

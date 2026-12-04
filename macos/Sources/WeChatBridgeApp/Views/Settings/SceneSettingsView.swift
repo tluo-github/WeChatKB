@@ -18,6 +18,7 @@ struct SceneSettingsView: View {
     @State private var deferredImports: [ScenePackage] = []
     @State private var notice: SceneNotice?
     @State private var dropTargeted = false
+    @State private var confirmingClearGroups = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
@@ -72,6 +73,12 @@ struct SceneSettingsView: View {
                 "「%@」已安装同版本场景。覆盖将更新场景内容，本地的启用状态和群绑定会保留。",
                 pendingImport?.name ?? ""
             ))
+        }
+        .alert(L10n.text("清空所有群聊记录？"), isPresented: $confirmingClearGroups) {
+            Button(L10n.text("取消"), role: .cancel) {}
+            Button(L10n.text("清空"), role: .destructive) { clearAllGroups() }
+        } message: {
+            Text(L10n.text("将移除列表中的所有群聊记录及场景绑定，不会影响已导出的 Markdown 文件。"))
         }
         .onAppear {
             selectedSceneID = selectedSceneID ?? preferences.scenes.scenes.first?.id
@@ -222,7 +229,8 @@ struct SceneSettingsView: View {
                     disabledScenes: preferences.scenes.scenes.filter { !$0.enabled },
                     boundScenes: preferences.scenes.scenes(ids: memory.boundSceneIDs),
                     toggle: { toggleBinding(sceneID: $0, groupKey: key) },
-                    clear: { clearBinding(groupKey: key) }
+                    clear: { clearBinding(groupKey: key) },
+                    remove: { removeGroup(groupKey: key) }
                 )
                 .id(key)
             } else {
@@ -242,6 +250,15 @@ struct SceneSettingsView: View {
                     .font(Typo.paneCaption)
                     .foregroundStyle(Theme.inkTertiary)
                 Spacer(minLength: 0)
+                if !preferences.groupMemory.isEmpty {
+                    Button(role: .destructive) {
+                        confirmingClearGroups = true
+                    } label: {
+                        Label(L10n.text("一键清理"), systemImage: "trash")
+                            .font(Typo.paneCaption)
+                    }
+                    .buttonStyle(.borderless)
+                }
             }
             .padding(Space.m)
 
@@ -420,6 +437,20 @@ struct SceneSettingsView: View {
 
     private func clearBinding(groupKey: String) {
         preferences.groupMemory[groupKey]?.boundSceneIDs = []
+    }
+
+    private func removeGroup(groupKey: String) {
+        preferences.groupMemory.removeValue(forKey: groupKey)
+        if selectedGroupKey == groupKey {
+            selectedGroupKey = allGroupKeys.first
+        }
+    }
+
+    private func clearAllGroups() {
+        preferences.groupMemory = [:]
+        selectedGroupKey = nil
+        groupSearch = ""
+        notice = SceneNotice(L10n.text("已清空所有群聊记录。"), tone: .good)
     }
 
     private func export(_ scene: WeChatScene) {
@@ -961,6 +992,7 @@ private struct GroupBindingEditor: View {
     let boundScenes: [WeChatScene]
     let toggle: (String) -> Void
     let clear: () -> Void
+    let remove: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
@@ -1025,12 +1057,14 @@ private struct GroupBindingEditor: View {
             }
 
             Spacer(minLength: 0)
-            if !memory.boundSceneIDs.isEmpty {
-                HStack {
-                    Spacer()
+            HStack(spacing: Space.m) {
+                Spacer()
+                if !memory.boundSceneIDs.isEmpty {
                     Button(L10n.text("取消绑定"), role: .destructive, action: clear)
                         .buttonStyle(.borderless)
                 }
+                Button(L10n.text("移除此记录"), role: .destructive, action: remove)
+                    .buttonStyle(.borderless)
             }
         }
         .padding(Space.l)

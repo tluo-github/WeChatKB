@@ -88,7 +88,7 @@ final class SkillLibrary: ObservableObject {
     @discardableResult
     func importArchive(at url: URL) throws -> SkillPackageInfo {
         let stagingParent = FileManager.default.temporaryDirectory
-            .appendingPathComponent("WeChatBridge", isDirectory: true)
+            .appendingPathComponent("WeChatKB", isDirectory: true)
         let result = try SkillArchive.extractToStaging(
             archivePath: url,
             stagingParent: stagingParent

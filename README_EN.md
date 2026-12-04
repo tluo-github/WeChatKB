@@ -1,314 +1,42 @@
 <div align="center">
-  <img src="shared/Screenshots/app-icon-rounded.png" width="128" alt="WeChatBridge icon" />
-  <h1>WeChatBridge (微信流)</h1>
-  <p><strong>Hundreds of unread group messages? Select, forward, and hand them to AI for a summary—or save them to your knowledge base.</strong></p>
-  <p>Pick Codex, Claude, Doubao, QwenWork, Obsidian, and more straight from WeChat's “Forward to other apps” menu. No database access, no injection into WeChat. Chats stay local by default, with optional cloud skills.</p>
-
-  <p>
-    <a href="#download"><img src="https://img.shields.io/badge/free%20download-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-07C160?style=flat-square" alt="Free download" /></a>
-    <a href="#join-the-community"><img src="https://img.shields.io/badge/community-join%20WeChat%20group-07C160?style=flat-square&logo=wechat&logoColor=white" alt="Join the community group" /></a>
-    <a href="https://github.com/freestylefly/WeChatBridge/stargazers"><img src="https://img.shields.io/github/stars/freestylefly/WeChatBridge?style=flat-square" alt="GitHub Stars" /></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License" /></a>
-  </p>
-
-  <p>
-    <a href="#download"><strong>Download</strong></a> ·
-    <a href="#join-the-community"><strong>Community</strong></a> ·
-    <a href="USAGE_EN.md">Usage guide</a> ·
-    <a href="https://render.qmuse.pub/p/muse/2413870555736078">Website</a> ·
-    <a href="README.md">简体中文</a> ·
-    <a href="README_JA.md">日本語</a>
-  </p>
-
-  <img src="shared/Screenshots/demo-wechat-to-agent.gif" width="800" alt="Demo: select group messages in WeChat, forward them to WeChatBridge, pick a scene, and Codex starts summarizing" />
-  <br />
-  <sub>Select group messages → Forward to other apps → pick “Send to Codex” and a scene → the agent receives the conversation and starts summarizing</sub>
+  <img src="shared/Screenshots/app-icon-rounded.png" width="112" alt="WeChatKB app icon" />
+  <h1>WeChatKB (微信流)</h1>
+  <p>Export WeChat conversations to Markdown or hand them off to the AI CLI you already use.</p>
+  <p><a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.2"><strong>Download v1.0.2</strong></a> · <a href="README.md">简体中文</a> · <a href="README_JA.md">日本語</a></p>
 </div>
 
-## What it does for you
+## What you can do
 
-<table>
-  <tr>
-    <th align="center" width="33%">Hand a group chat to AI</th>
-    <th align="center" width="33%">Keep it in your knowledge base</th>
-    <th align="center" width="33%">One scene per group</th>
-  </tr>
-  <tr>
-    <td align="center"><img src="shared/Screenshots/usage-skill-result-top.png" alt="A summary an agent wrote from a group chat" /></td>
-    <td align="center"><img src="shared/Screenshots/usage-obsidian-attachments.png" alt="Conversation and attachments in Obsidian" /></td>
-    <td align="center"><img src="shared/Screenshots/usage-scene-picker.png" alt="Picking a scene while forwarding" /></td>
-  </tr>
-  <tr>
-    <td><sub>Forward to Codex, Claude, Doubao, QwenWork, WorkBuddy, and more. The prompt is attached and the conversation pasted for you—press Return for a summary, to-dos, and minutes.</sub></td>
-    <td><sub>Save it as an Obsidian note or Markdown in any folder, with images and attachments kept as they are and filed by chat name.</sub></td>
-    <td><sub>Keep a prompt for each group, such as “Group summary” or “Daily digest”, and pick one when you forward. Skill packs let agents read the links and videos people share.</sub></td>
-  </tr>
-</table>
+- Export conversations to Markdown with their images, attachments, and original ZIP archives. Repeat exports for the same conversation merge into one deduplicated file.
+- Collect large conversations in batches of up to 100 messages, then merge and export them together.
+- Send a Markdown path and an optional scene prompt to the terminal running Codex, Claude Code, or agy. On macOS, the default is iTerm2, with Terminal as the fallback.
 
-More than 100 messages? WeChat forwards at most 100 at a time, so use “Collect in WeChatBridge” to pick them in batches and send them all at once.
+WeChatKB receives conversations you explicitly share. Markdown export works offline. AI processing follows the settings of your CLI and model service. Optional agent skills for downloading WeChat articles or Channels videos require internet access.
 
-<div align="center">
-  <img src="shared/Screenshots/usage-supported-agents.png" width="520" alt="Supported agents: Codex, Claude, Doubao, QwenWork, WorkBuddy, WeSight, DeepSeek Harness, and more" />
-  <br />
-  <sub>Twelve built-in entries, plus any app you add as a custom destination</sub>
-</div>
+## Getting started
 
-## Get started in three steps
+1. Download the DMG for your Mac and drag 微信流 into Applications.
+2. Open WeChatKB and enable the destinations you want under Settings → Entries.
+3. In WeChat for macOS 4.1.13 or later, select messages → Merge forward → Forward to other apps → choose a WeChatKB entry.
 
-1. **Install**: download from the Lanzou Cloud links below. On macOS, drag WeChatBridge into Applications.
-2. **Turn on entries**: in “WeChatBridge → Settings → Entries”, enable the destinations you want, such as “Send to Codex” or “Save to Obsidian”.
-3. **Forward**: in WeChat, select messages → “Merge forward” → “Forward to other apps” → choose a WeChatBridge entry.
+The default export folder is `~/Documents/WeChatKB/`. Each conversation has a Markdown file, an `attachments/` folder, and an `archives/` folder. Using automatic paste requires Accessibility permission.
 
-Requires WeChat for macOS 4.1.13 or later. Full steps, permissions, and troubleshooting live in the [usage guide](USAGE_EN.md).
+## What’s new in v1.0.2
 
-## Download
+- The macOS scene picker is wider, with clearer scene summaries and selection states. The scene and target pickers can be dragged, and their content no longer clips.
+- Remove individual chat records or clear all records and their scene bindings from Settings → Scenes. Exported files stay in the knowledge base directory.
+- The Channels video skill handles long titles, caches link resolution, and retries expired cached URLs.
 
-Free to download. The macOS, Windows, and Android installers are distributed through Lanzou Cloud with the extraction password **`向明`**; the iOS version is distributed as a TestFlight public beta:
+<img src="docs/screenshots/05-scene-picker.png" width="360" alt="The redesigned scene picker" />
 
-| Platform | Download | Password |
-| --- | --- | --- |
-| macOS 13+ (Apple Silicon and Intel) | [wwbsr.lanzout.com/b0umjur8h](https://wwbsr.lanzout.com/b0umjur8h) | `向明` |
-| Windows | [wwbsr.lanzout.com/b0umjur4d](https://wwbsr.lanzout.com/b0umjur4d) | `向明` |
-| Android 8.0+ (`1.0.0-beta1`) | [wwbsr.lanzout.com/b0umpq8mj](https://wwbsr.lanzout.com/b0umpq8mj) | `向明` |
-| iOS 17+ (TestFlight public beta) | [testflight.apple.com/join/QMsbusWU](https://testflight.apple.com/join/QMsbusWU) | None |
+## Downloads
 
-On macOS, open the DMG and drag WeChatBridge into Applications (if the icon shows a 🚫 or macOS says it cannot verify the app, see the [FAQ](USAGE_EN.md#faq)). On Windows, unzip the archive and follow the instructions inside. The Android version (`1.0.0-beta1`, Android 8.0 to Android 16, fully local with no network permission) is also available on [GitHub Releases](https://github.com/freestylefly/WeChatBridge/releases/tag/v1.0.0-android-beta1); see [android/README.md](android/README.md). The iOS version is in TestFlight public beta: install TestFlight from the App Store, then open the link above on your iPhone to join the beta and install the app. Feedback is welcome in the group.
-
-## Join the community
-
-<table>
-  <tr>
-    <td width="300" align="center">
-      <a href="https://my.feishu.cn/wiki/Eq6twbgv5irYgikOa8Pc2fHfnKg#share-RNMedgl3VoT0M5xZRNVcCXPBnSe"><img src="https://img.shields.io/badge/👉%20Get%20the%20group%20QR%20code-07C160?style=for-the-badge&logo=wechat&logoColor=white" alt="Get the community group QR code" /></a>
-      <br />
-      <sub>Open the page and scan the current QR code with WeChat; it is kept up to date</sub>
-    </td>
-    <td>
-      <strong>In the group you can:</strong>
-      <ul>
-        <li>Hear first about new releases and new platforms such as iOS</li>
-        <li>Ask the developers directly when installing, finding an entry, or pasting doesn't work</li>
-        <li>Pick up the scene prompts and skill packs other members use—faster than writing your own</li>
-        <li>Request features: tell us which app you want your conversations sent to</li>
-      </ul>
-      If the group is full or you can't get in, scan 向明's WeChat under “About us” below and mention “WeChatBridge”.
-      <br /><br />
-      The compatibility-layer code download is also available <a href="https://my.feishu.cn/wiki/Eq6twbgv5irYgikOa8Pc2fHfnKg#share-RNMedgl3VoT0M5xZRNVcCXPBnSe">here</a>.
-    </td>
-  </tr>
-</table>
-
-## ❤️ Sponsors
-
-| Sponsor | Description |
-| ------- | ----------- |
-| <a href="https://apixo.ai/?utm_source=github&utm_medium=sponsorship&utm_campaign=wechat_bridge&utm_content=brand_mention" target="_blank" rel="noopener noreferrer"><img src="shared/Sponsors/apixo-ai-stacked-on-black.png" width="90" alt="APIXO AI: All-in-One AI Video Maker & Multimodal Creation Platform"></a> | **[APIXO AI](https://apixo.ai/?utm_source=github&utm_medium=sponsorship&utm_campaign=wechat_bridge&utm_content=brand_mention): All-in-One AI Video Maker & Multimodal Creation Platform**<br><br>Empower WeChat bots and AI assistants with instant 4K video generation and text-to-image capabilities.<br>🔥 **[Seedream 5.5](https://apixo.ai/models/seedream-5-5?utm_source=github&utm_medium=sponsorship&utm_campaign=wechat_bridge&utm_content=seedream_5_5) Text-to-Image API: 30% OFF official rate, from $0.014/call!**<br>Seamlessly compatible with **[MCP Integration](https://apixo.ai/mcp?utm_source=github&utm_medium=sponsorship&utm_campaign=wechat_bridge&utm_content=mcp_page)** for high-concurrency bot workflows. |
-
-## Why WeChatBridge
-
-Starting with WeChat 4.1.13 for macOS, you can select messages and “merge forward” them to third-party apps. WeChat exports a ZIP containing the text transcript, images, and videos—a good fit for AI agents and local knowledge bases.
-
-But the system's “Forward to other apps” menu only lists apps that ship a Share Extension, and most AI tools don't. WeChatBridge adds that missing entry point, so one forward goes straight to your agent, Obsidian, the clipboard, or any app you choose.
-
-```mermaid
-flowchart LR
-    A[Select messages in WeChat] --> B[Merge forward]
-    B --> C[WeChatBridge]
-    C --> D[AI agent]
-    C --> E[Obsidian / folder]
-    C --> F[Clipboard]
-    C --> G[Custom app]
-```
-
-## All features
-
-<details>
-<summary><strong>Highlights</strong></summary>
-
-| Capability | Experience |
+| Platform | Package |
 | --- | --- |
-| Twelve native entries | Pick a destination in WeChat without opening the main app |
-| AI agent hand-off | Activate the target app, attach a scene prompt, and paste the archive |
-| Obsidian archiving | Create a Markdown note, retain the original ZIP, and organize it by chat name |
-| Custom destinations | Add any macOS app; terminal-style apps can receive file paths only |
-| Scenes and skills | Keep prompts per conversation and manage agent-compatible `SKILL.md` packages |
-| Local history | Inspect delivery state, retry, copy, reveal files, and clean old batches |
-| Safe fallback | Files remain on the clipboard when an app or permission is unavailable |
-| Bilingual UI | Simplified Chinese and English throughout |
+| macOS 13+ on Apple Silicon | `WeChatKB-1.0.2-arm64.dmg` or `.zip` |
+| macOS 13+ on Intel | `WeChatKB-1.0.2-x86_64.dmg` or `.zip` |
+| Windows 10/11 x64 | `WeChatKB-1.0.2-win-x64.zip` |
 
-</details>
+The macOS packages are Developer ID signed and Apple notarized. On Windows, extract the portable ZIP to a fixed folder and run `WeChatBridge.Windows.exe`. To add a WeChat share entry, run the included `Register-ShareTarget.ps1` in PowerShell and follow its certificate and registration prompts. [Downloads and SHA-256 checksums](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.2)
 
-<details>
-<summary><strong>Twelve built-in entries</strong></summary>
-
-| Entry | Behavior |
-| --- | --- |
-| Send to Codex | Activate ChatGPT/Codex and paste the conversation archive |
-| Send to Claude | Activate Claude and paste the conversation archive |
-| Send to Doubao | Activate Doubao and paste the conversation archive |
-| Send to QwenWork | Activate QwenWork and paste the conversation archive |
-| Send to WorkBuddy | Activate WorkBuddy and paste the conversation archive |
-| Send to WeSight | Activate WeSight and paste the conversation archive |
-| Send to DeepSeek Harness | Activate DeepSeek Harness and paste the conversation archive |
-| Save to Obsidian | Create a Markdown note and preserve the original attachment |
-| Save to folder | Write Markdown and attachments to the selected folder; reveal files from the notification |
-| Collect in WeChatBridge | Receive multiple original ZIPs, then choose a target and scene once |
-| Copy to Clipboard | Keep the files ready for a manual paste |
-| Send to Custom | Route the batch to an app from your own list |
-
-When collecting in batches, select each batch in WeChat and share it to “Collect in WeChatBridge”. A floating bar shows the batches so far and where the last one started and ended; click “Finish and send” when you have them all. Original images and videos stay in the ZIPs, an unfinished collection can be resumed from History, and a failed send can be retried.
-
-</details>
-
-<details>
-<summary><strong>More screenshots</strong></summary>
-
-<table>
-  <tr>
-    <th align="center">WeChat forward menu</th>
-    <th align="center">Destination switches</th>
-  </tr>
-  <tr>
-    <td align="center"><img src="shared/Screenshots/usage-wechat-share-menu.png" width="380" alt="WeChatBridge entries in the WeChat forward menu" /></td>
-    <td align="center"><img src="shared/Screenshots/usage-entries.png" width="420" alt="Entries settings pane" /></td>
-  </tr>
-  <tr>
-    <th align="center">Scenes</th>
-    <th align="center">Skill Center</th>
-  </tr>
-  <tr>
-    <td align="center"><img src="shared/Screenshots/usage-scenes.png" width="420" alt="Scene management pane" /></td>
-    <td align="center"><img src="shared/Screenshots/usage-skills.png" width="420" alt="Skill Center" /></td>
-  </tr>
-</table>
-
-</details>
-
-## Privacy by design
-
-By default your conversations stay on your own computer:
-
-- Conversation content only comes from files explicitly exported by WeChat.
-- The app does not read WeChat databases, decrypt data, inject code, or modify WeChat.
-- Archives, scenes, and history stay on your computer by default.
-- Optional cloud skills (in development) talk to a service you configure: accounts, the skill catalog and execution grants need the network, and metered runs submit only the inputs you authorize. Local archives are never uploaded in bulk, and cloud credentials are kept separate between the app and its signed `wcb` CLI.
-- Every Share Extension runs inside the macOS sandbox without network access.
-- Screen Recording is used only to recognize the chat name in WeChat's title bar; images are processed in memory.
-- Accessibility is used only to activate a destination and perform the paste action.
-
-## About us
-
-For project updates and tips, follow our WeChat Official Account or add us on WeChat:
-
-<table>
-  <tr>
-    <th align="center">向明</th>
-    <th align="center">苍何</th>
-  </tr>
-  <tr>
-    <td align="center"><img src="shared/Screenshots/wechat-xiangming.jpg" width="360" alt="WeChat QR code for 向明" /></td>
-    <td align="center"><img src="shared/Screenshots/wechat-canghe.jpg" width="360" alt="WeChat QR code for 苍何" /></td>
-  </tr>
-</table>
-
----
-
-## For developers
-
-### Build from source
-
-Building requires Xcode 16 or Command Line Tools with Swift 6 support (Xcode 16 itself needs macOS 14.5+); the built app runs on macOS 13+.
-
-```bash
-git clone https://github.com/freestylefly/WeChatBridge.git
-cd WeChatBridge/macos
-swift test
-CONFIG=release Scripts/make-app.sh
-```
-
-The app is assembled at `macos/dist/微信流.app`. Install it into the current user's Applications directory and register its Share Extensions with:
-
-```bash
-Scripts/install-dev-build.sh
-```
-
-Open “WeChatBridge → Settings → Entries” and enable the destinations you want. They can also be managed in “System Settings → General → Login Items & Extensions → Sharing.”
-
-> [!TIP]
-> Local builds prefer an Apple Development or Developer ID identity from your keychain. When no certificate is available, the build uses ad-hoc signing and macOS may ask you to grant Accessibility again.
-
-### Development checks
-
-```bash
-# macOS (run from macos/)
-cd macos
-swift test                                    # Run tests
-swift Scripts/check-localizations.swift       # Validate Chinese and English resources
-Scripts/check-release-config.sh               # Signing / bundle ID / App Group checks
-Scripts/dev-preview.sh                        # Build, install, and open a development copy
-
-# Windows
-dotnet test windows/WeChatBridge.Windows.sln -c Release
-```
-
-<details>
-<summary><strong>Project layout</strong></summary>
-
-```text
-macos/                    # macOS SwiftPM package
-├── Sources/              # App, core logic, and Share Extension
-├── Resources/            # Plists, entitlements, and localizations
-├── Scripts/              # Build, install, signing, and release tooling
-└── Tests/                # Swift Testing / XCTest coverage
-ios/                      # iOS app (TestFlight public beta), XcodeGen project reusing WeChatBridgeCore
-windows/                  # Windows .NET WPF solution, Share Target, and tests
-shared/                   # Agent logos, design assets, screenshots, demos, and skills
-site/                     # Sparkle update feed and release notes
-```
-
-Swift Package Manager owns the macOS source layout and the Sparkle dependency. `macos/Scripts/make-app.sh` assembles the host executable and twelve Share Extensions into a complete `.app` bundle. For iOS see `ios/project.yml`; for Windows see `windows/docs/README.zh-CN.md`.
-
-</details>
-
-### Contributing
-
-Issues and pull requests are welcome:
-
-1. Check [Issues](https://github.com/freestylefly/WeChatBridge/issues) for an existing discussion.
-2. Fork the repository and create a focused branch from `main`.
-3. Keep changes scoped and add tests for behavior changes.
-4. Run `swift test` and the localization check before submitting.
-5. Describe the motivation, verification, and any visual changes in the pull request.
-
-Please report security issues privately through [GitHub Security Advisories](https://github.com/freestylefly/WeChatBridge/security/advisories/new). Avoid posting sensitive details in a public issue.
-
-### Roadmap
-
-- [x] Native merged-forward support from WeChat
-- [x] Codex, Claude, Doubao, QwenWork, WorkBuddy, and WeSight
-- [x] Local Obsidian archiving
-- [x] Scene prompts and skill management
-- [x] Universal 2 build, signing, and notarization pipeline
-- [x] First public DMG release
-- [x] Windows version
-- [x] Android version (`1.0.0-beta1`)
-- [x] iOS version (TestFlight public beta)
-- [ ] Homebrew Cask
-- [ ] More community scenes and skill packages
-
-## License
-
-WeChatBridge is released under the [MIT License](LICENSE).
-
-## Acknowledgements
-
-- [Dukou (渡口)](https://github.com/qzz0518/Dukou): WeChatBridge is built on this project.
-- [Sparkle](https://github.com/sparkle-project/Sparkle) provides secure update delivery for the macOS app.
-- Thanks to everyone who tested the app, shared feedback, and contributed code.
-
-<div align="center">
-  <br />
-  <strong>If WeChatBridge saves you from scrolling through group chats, leave a ⭐️ Star so more people can find it.</strong>
-  <br />
-  <sub>Questions or ideas? <a href="#join-the-community">Come chat with us</a>.</sub>
-</div>
+[Build instructions](README.md#从源码构建) · [MIT License](LICENSE) · [Upstream WeChatBridge](https://github.com/freestylefly/WeChatBridge)

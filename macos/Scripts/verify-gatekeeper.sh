@@ -11,6 +11,7 @@ set -euo pipefail
 
 DMG="${1:?usage: verify-gatekeeper.sh path/to/app.dmg}"
 EXPECTED_MIN_OS="${EXPECTED_MIN_OS:-13.0}"
+EXPECTED_ARCHS="${EXPECTED_ARCHS:-arm64 x86_64}"
 FAILED=0
 fail() { echo "✗ $*" >&2; FAILED=1; }
 pass() { echo "✓ $*"; }
@@ -68,14 +69,13 @@ else
 	fail "LSMinimumSystemVersion is $MIN_OS, expected $EXPECTED_MIN_OS"
 fi
 ARCHS="$(lipo -archs "$APP/Contents/MacOS/WeChatBridge")"
-case " $ARCHS " in
-	*" arm64 "*) ;;
-	*) fail "app has no arm64 slice ($ARCHS)" ;;
-esac
-case " $ARCHS " in
-	*" x86_64 "*) pass "universal binary ($ARCHS)" ;;
-	*) fail "app has no x86_64 slice ($ARCHS); Intel Macs cannot run it" ;;
-esac
+read -r -a ACTUAL_SLICES <<< "$ARCHS"
+read -r -a EXPECTED_SLICES <<< "$EXPECTED_ARCHS"
+if [ "$(printf '%s\n' "${ACTUAL_SLICES[@]}" | sort)" = "$(printf '%s\n' "${EXPECTED_SLICES[@]}" | sort)" ]; then
+	pass "app architectures: $ARCHS"
+else
+	fail "app architectures: $ARCHS, expected $EXPECTED_ARCHS"
+fi
 
 if [ "$FAILED" = "1" ]; then
 	echo "this DMG is not ready to publish" >&2

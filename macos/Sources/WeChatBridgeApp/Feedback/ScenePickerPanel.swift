@@ -12,8 +12,9 @@ final class ScenePickerPanel {
     }
 
     static let visibleRows = 6
-    static let rowHeight: CGFloat = 34
-    static let width: CGFloat = 290
+    static let rowHeight: CGFloat = 48
+    static let rowSpacing: CGFloat = 6
+    static let width: CGFloat = 360
 
     private let state = ScenePickerState()
     private var window: ScenePickerWindow?
@@ -46,7 +47,11 @@ final class ScenePickerPanel {
             width: Self.width,
             height: max(Self.height(rows: scenes.count), FloatingCapsule.measure(hosting).height)
         )
-        window.setFrame(FloatingCapsule.fitted(place(size), to: hosting), display: true)
+        let frame = FloatingCapsule.fitted(place(size), to: hosting)
+        window.setFrame(frame, display: true)
+        hosting.frame = NSRect(origin: .zero, size: window.contentLayoutRect.size)
+        hosting.layoutSubtreeIfNeeded()
+        window.invalidateShadow()
         window.alphaValue = Motion.systemReducesMotion ? 1 : 0
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
@@ -66,10 +71,10 @@ final class ScenePickerPanel {
     }
 
     private static func height(rows: Int) -> CGFloat {
-        let padding = (Space.s + 2) * 2
-        let chrome: CGFloat = 66
-        let visible = CGFloat(min(max(rows, 1), visibleRows))
-        return padding + chrome + rowHeight * visible
+        let chrome: CGFloat = 152
+        let visible = max(min(rows, visibleRows), 1)
+        let listHeight = rowHeight * CGFloat(visible) + rowSpacing * CGFloat(max(visible - 1, 0))
+        return chrome + listHeight
     }
 
     private var view: ScenePickerView {
@@ -156,13 +161,15 @@ private final class ScenePickerWindow: NSPanel {
 
     init() {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 290, height: 150),
+            contentRect: NSRect(x: 0, y: 0, width: ScenePickerPanel.width, height: 180),
             styleMask: [.nonactivatingPanel, .borderless],
             backing: .buffered,
             defer: false
         )
         FloatingCapsule.configure(self)
         becomesKeyOnlyIfNeeded = false
+        isMovable = true
+        isMovableByWindowBackground = true
     }
 
     override var canBecomeKey: Bool { true }
@@ -189,37 +196,75 @@ private struct ScenePickerView: View {
 
     @State private var hovered: Int?
 
+    private var visibleCount: Int {
+        min(max(scenes.count, 1), ScenePickerPanel.visibleRows)
+    }
+
+    private var listHeight: CGFloat {
+        ScenePickerPanel.rowHeight * CGFloat(visibleCount)
+            + ScenePickerPanel.rowSpacing * CGFloat(max(visibleCount - 1, 0))
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .top, spacing: Space.s) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.text("选择场景"))
-                        .font(Typo.paneBodyStrong)
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle()
+                .fill(Theme.brandPrimary)
+                .frame(height: 4)
+
+            HStack(alignment: .top, spacing: Space.m) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Theme.brandPrimary)
+                        .frame(width: 28, height: 28)
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.onBrand)
+                }
+                .padding(.top, 1)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: Space.s) {
+                        Text(L10n.text("选择场景"))
+                            .font(Typo.rowTitle)
+                            .foregroundStyle(Theme.ink)
+                        StatusPill(text: L10n.text("微信流"), tone: .live)
+                    }
                     Text(L10n.text("每次转发只加载一个场景，也可以直接转发。"))
                         .font(Typo.paneCaption)
                         .foregroundStyle(Theme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Button(action: onDirect) {
                     Image(systemName: "xmark")
                 }
-                .buttonStyle(IconButtonStyle(size: 22, staticFeedback: true))
+                .buttonStyle(IconButtonStyle(size: 24, staticFeedback: true))
                 .accessibilityLabel(Text(L10n.text("关闭")))
             }
-            .padding(.horizontal, Space.xs)
+            .padding(.horizontal, Space.m + 2)
+            .padding(.vertical, Space.m)
+            .background(Theme.brandSoft.opacity(0.65))
+
+            Rectangle()
+                .fill(Theme.border)
+                .frame(height: Stroke.hairline)
+
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
-                    LazyVStack(spacing: 1) {
+                    LazyVStack(spacing: ScenePickerPanel.rowSpacing) {
                         ForEach(Array(scenes.enumerated()), id: \.element.id) { index, scene in
+                            let selected = state.selectedID == scene.id
+                            let active = state.highlighted == index || hovered == index
                             Button { onToggle(index) } label: {
-                                HStack(spacing: Space.s) {
-                                    Image(systemName: state.selectedID == scene.id ? "checkmark.circle.fill" : "circle")
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(state.selectedID == scene.id ? Theme.brandPrimary : Theme.inkTertiary)
-                                    VStack(alignment: .leading, spacing: 1) {
+                                HStack(spacing: Space.m) {
+                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(selected ? Theme.brandPrimary : Theme.inkTertiary)
+                                    VStack(alignment: .leading, spacing: 2) {
                                         Text(scene.name)
                                             .font(Typo.paneBodyStrong)
                                             .foregroundStyle(Theme.ink)
+                                            .lineLimit(1)
                                         Text(scene.summary.isEmpty ? L10n.text("没有一句话说明") : scene.summary)
                                             .font(Typo.paneCaption)
                                             .foregroundStyle(Theme.inkSecondary)
@@ -227,13 +272,22 @@ private struct ScenePickerView: View {
                                     }
                                     Spacer(minLength: Space.s)
                                 }
-                                .padding(.horizontal, Space.s)
-                                .frame(height: 34)
+                                .padding(.horizontal, Space.m)
+                                .frame(height: ScenePickerPanel.rowHeight)
                                 .background(
-                                    state.highlighted == index || hovered == index
-                                        ? Palette.rowSelected
-                                        : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+                                    selected
+                                        ? Theme.brandSoft
+                                        : (active ? Theme.hover : Theme.surfaceSecondary),
+                                    in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                        .strokeBorder(
+                                            selected
+                                                ? Theme.brandPrimary
+                                                : (active ? Theme.borderStrong : Theme.border),
+                                            lineWidth: selected ? 1.5 : Stroke.hairline
+                                        )
                                 )
                                 .contentShape(Rectangle())
                             }
@@ -249,7 +303,13 @@ private struct ScenePickerView: View {
                     proxy.scrollTo(scenes[highlighted].id, anchor: .center)
                 }
             }
-            .frame(height: ScenePickerPanel.rowHeight * CGFloat(min(max(scenes.count, 1), ScenePickerPanel.visibleRows)))
+            .frame(height: listHeight)
+            .padding(.horizontal, Space.m + 2)
+            .padding(.vertical, Space.m)
+
+            Rectangle()
+                .fill(Theme.border)
+                .frame(height: Stroke.hairline)
 
             HStack(spacing: Space.s) {
                 Button(L10n.text("直接转发"), action: onDirect)
@@ -259,14 +319,16 @@ private struct ScenePickerView: View {
                     .buttonStyle(SettingsActionButtonStyle(primary: true, width: nil))
                     .disabled(state.selectedID == nil)
             }
+            .padding(.horizontal, Space.m + 2)
+            .padding(.vertical, Space.m - 2)
+            .background(Theme.background)
         }
-        .padding(Space.s + 2)
         .frame(width: ScenePickerPanel.width)
-        .background(.regularMaterial)
+        .background(Theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
-                .strokeBorder(Palette.hairline, lineWidth: Stroke.hairline)
+                .strokeBorder(Theme.brandPrimary.opacity(0.45), lineWidth: 1.5)
         )
         .fixedSize()
     }

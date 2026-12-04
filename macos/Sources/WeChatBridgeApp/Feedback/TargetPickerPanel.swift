@@ -99,6 +99,9 @@ final class TargetPickerPanel {
             height: max(Self.height(rows: targets.count), FloatingCapsule.measure(hosting).height)
         )
         window.setFrame(FloatingCapsule.fitted(place(size), to: hosting), display: true)
+        hosting.frame = NSRect(origin: .zero, size: window.contentLayoutRect.size)
+        hosting.layoutSubtreeIfNeeded()
+        window.invalidateShadow()
         window.alphaValue = Motion.systemReducesMotion ? 1 : 0
         // Key without activating: the app stays in the background — the user is
         // still in WeChat — and a `.nonactivatingPanel` takes keystrokes without
@@ -251,6 +254,8 @@ final class TargetPickerWindow: NSPanel {
         // The toast only needs to be seen; this one has to be typed into, so it
         // must not wait for a control that wants first responder status.
         becomesKeyOnlyIfNeeded = false
+        isMovable = true
+        isMovableByWindowBackground = true
     }
 
     /// A borderless window refuses key status by default, which would leave

@@ -249,8 +249,8 @@ public struct SkillSyncReport: Sendable {
 }
 
 /// The app-owned skill library — the single source of truth for every skill
-/// WeChatBridge manages. Packages live under
-/// `Application Support/WeChatBridge/Skills/<id>/` (the directory name is the
+/// WeChatKB manages. Packages live under
+/// `Application Support/WeChatKB/Skills/<id>/` (the directory name is the
 /// skill id, which is also the SKILL.md `name`), the registry in
 /// `skill-library.json`, and replaced versions in `SkillBackups/`. Scene
 /// prompts point agents at these files; agent skill directories are only
@@ -274,7 +274,7 @@ public struct SkillStore: Sendable {
     private let clock: @Sendable () -> Date
 
     /// - Parameters:
-    ///   - root: Library directory; nil means Application Support/WeChatBridge/Skills.
+    ///   - root: Library directory; nil means Application Support/WeChatKB/Skills.
     ///   - configDirectory: Where the registry lives; nil means the same Application Support folder.
     ///   - backupRoot: Backup directory; nil means a SkillBackups sibling of `root`.
     ///   - clock: Timestamp source for registry entries and backup names.
@@ -284,9 +284,9 @@ public struct SkillStore: Sendable {
         backupRoot: URL? = nil,
         clock: (@Sendable () -> Date)? = nil
     ) {
-        let stateDirectory = FileManager.default
+        let applicationSupport = FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("WeChatBridge", isDirectory: true)
+        let stateDirectory = AppGroup.localDataRoot(in: applicationSupport, preserving: "Skills")
         let resolvedRoot = (root ?? stateDirectory.appendingPathComponent("Skills", isDirectory: true))
             .standardizedFileURL
         self.root = resolvedRoot

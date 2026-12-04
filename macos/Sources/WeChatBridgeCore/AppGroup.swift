@@ -23,6 +23,17 @@ public enum AppGroup {
         return declared
     }
 
+    static func localDataRoot(in applicationSupport: URL, preserving legacyItem: String) -> URL {
+        let current = applicationSupport.appendingPathComponent("WeChatKB", isDirectory: true)
+        let legacy = applicationSupport.appendingPathComponent("WeChatBridge", isDirectory: true)
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: legacy.appendingPathComponent(legacyItem).path),
+           !fileManager.fileExists(atPath: current.appendingPathComponent(legacyItem).path) {
+            return legacy
+        }
+        return current
+    }
+
     public enum StorageMode: String, Sendable {
         case appGroup = "app-group"
         case sharedDirectory = "shared"
@@ -45,14 +56,18 @@ public enum AppGroup {
         /// would each read a different inbox.
         public static var sharedRoot: URL {
             #if os(macOS)
-            guard let entry = getpwuid(getuid()), let path = entry.pointee.pw_dir else {
-                return FileManager.default.homeDirectoryForCurrentUser
-                    .appendingPathComponent("Library/Application Support/WeChatBridge", isDirectory: true)
+            let home: URL
+            if let entry = getpwuid(getuid()), let path = entry.pointee.pw_dir {
+                home = URL(fileURLWithPath: String(cString: path), isDirectory: true)
+            } else {
+                home = FileManager.default.homeDirectoryForCurrentUser
             }
-            return URL(fileURLWithPath: String(cString: path), isDirectory: true)
-                .appendingPathComponent("Library/Application Support/WeChatBridge", isDirectory: true)
+            return AppGroup.localDataRoot(
+                in: home.appendingPathComponent("Library/Application Support", isDirectory: true),
+                preserving: "Inbox"
+            )
             #else
-            return URL.applicationSupportDirectory.appendingPathComponent("WeChatBridge", isDirectory: true)
+            return URL.applicationSupportDirectory.appendingPathComponent("WeChatKB", isDirectory: true)
             #endif
         }
     }

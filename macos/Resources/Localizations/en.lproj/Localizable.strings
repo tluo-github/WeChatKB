@@ -577,3 +577,9 @@
 "读取附件中的聊天记录，找出视频号分享链接（weixin.qq.com/sph/ 或 channels.weixin.qq.com），用 {{skill:wechat-video-download}} 解析并下载为本地可播放的 mp4 文件。" = "Read the chat history in the attachment, find WeChat Channels links (weixin.qq.com/sph/ or channels.weixin.qq.com), and use {{skill:wechat-video-download}} to download them as playable local MP4 files.";
 "报告每个视频的保存路径、文件大小、时长，以及无法解析或下载失败的链接。" = "Report each video's saved path, file size, duration, and any links that could not be downloaded.";
 "适合包含视频号分享链接、需要把视频保存到本地的群聊和收藏群。" = "For chats and saved groups with WeChat Channels links you want to save locally.";
+"一键清理" = "Clear All";
+"清空所有群聊记录？" = "Clear all group records?";
+"清空" = "Clear";
+"将移除列表中的所有群聊记录及场景绑定，不会影响已导出的 Markdown 文件。" = "This removes all chat records and scene bindings from this list without touching exported Markdown files.";
+"已清空所有群聊记录。" = "All group records cleared.";
+"移除此记录" = "Remove Record";
