@@ -86,11 +86,22 @@ WeChatKB/
 
 ## 下载与安装
 
-前往 [GitHub Releases](https://github.com/tluo-github/WeChatKB/releases) 下载 `WeChatKB-1.0.0-macOS13-Universal.dmg`（支持 Apple Silicon 与 Intel macOS 13+）：
+前往 [GitHub Releases](https://github.com/tluo-github/WeChatKB/releases) 按你的设备架构下载对应安装包：
 
-1. 双击打开 DMG，将「微信流」拖入 `Applications`（应用程序）文件夹。
+| 平台与架构 | 安装包 | 说明 |
+| --- | --- | --- |
+| **macOS 13+ Apple Silicon（M1/M2/M3/M4）** | `WeChatKB-1.0.0-arm64.dmg` / `.zip` | Developer ID 正式签名，原生 arm64 |
+| **macOS 13+ Intel（如 2017 款 Mac）** | `WeChatKB-1.0.0-x86_64.dmg` / `.zip` | Developer ID 正式签名，原生 x86_64 |
+| **Windows 10/11（x64）** | `WeChatKB-1.0.0-win-x64.zip` | GitHub Actions 自动构建（自包含 .NET 运行时 + Sparse MSIX） |
+
+### macOS 安装步骤
+1. 下载对应架构的 DMG，双击打开并将「微信流」拖入 `Applications`（应用程序）文件夹。
 2. 首次启动后，在「设置 → 入口」中开启需要的分享入口，并配置知识库目录与目标终端（默认优先 iTerm2）。
 3. 在 macOS 微信（需要 **4.1.13 及以上**）中多选消息 →「合并转发」→「转发到其他应用」即可看到入口。
+
+### Windows 安装步骤
+1. 下载 `WeChatKB-1.0.0-win-x64.zip` 并解压到固定目录（例如 `C:\Apps\WeChatKB`）。
+2. 首次使用如需注册微信分享入口，右键用 PowerShell 运行目录中的 `Register-ShareTarget.ps1`，再启动 `WeChatBridge.Windows.exe`。
 
 > **权限说明**：
 > - 仅使用「导出 Markdown」或「复制到剪贴板」无需授予任何系统权限。

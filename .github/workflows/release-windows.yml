@@ -1,0 +1,172 @@
+name: Release Windows
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and attach Windows zip (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version and tag
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.tag }}"
+          } else {
+            $tag = "${{ github.ref_name }}"
+          }
+          $version = $tag.TrimStart('v')
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Tag '$tag' must match vMAJOR.MINOR.PATCH (e.g. v1.0.0)."
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Output "Building Windows release for tag=$tag version=$version"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore, build, and test Windows solution
+        shell: pwsh
+        run: |
+          dotnet restore windows/WeChatBridge.Windows.sln
+          dotnet build windows/WeChatBridge.Windows.sln --configuration Release --no-restore --nologo
+          dotnet test windows/WeChatBridge.Windows.sln --configuration Release --no-build --nologo
+
+      - name: Publish self-contained win-x64 portable package
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repoRoot = [IO.Path]::GetFullPath('.')
+          $distDir = Join-Path $repoRoot 'windows\artifacts\release'
+          $payload = Join-Path $distDir "WeChatKB-$env:VERSION-win-x64"
+          $shareTargetDir = Join-Path $payload 'share-target'
+          New-Item -ItemType Directory -Force -Path $shareTargetDir | Out-Null
+
+          # Ephemeral self-signed certificate inside runner for Sparse MSIX Share Target registration.
+          # Only the public .cer is exported; private keys never leave the ephemeral runner.
+          $publisher = 'CN=WeChatKB Windows'
+          $cert = New-SelfSignedCertificate `
+            -Type Custom `
+            -Subject $publisher `
+            -KeyUsage DigitalSignature `
+            -FriendlyName 'WeChatKB Windows Release' `
+            -CertStoreLocation 'Cert:\CurrentUser\My' `
+            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') `
+            -NotAfter (Get-Date).AddYears(5)
+
+          [xml]$helperManifest = Get-Content -LiteralPath (Join-Path $repoRoot 'windows\share-target.manifest') -Raw -Encoding UTF8
+          $helperManifest.assembly.msix.publisher = $cert.Subject
+          $helperManifestPath = Join-Path $distDir 'share-target-build.manifest'
+          $helperManifest.Save($helperManifestPath)
+
+          dotnet publish (Join-Path $repoRoot 'windows\src\WeChatBridge.Windows\WeChatBridge.Windows.csproj') `
+            -c Release -r win-x64 --self-contained true "-p:Version=$env:VERSION" -o $payload --nologo
+          if ($LASTEXITCODE -ne 0) { throw 'Main Windows publish failed.' }
+
+          dotnet publish (Join-Path $repoRoot 'windows\src\WeChatBridge.ShareTarget\WeChatBridge.ShareTarget.csproj') `
+            -c Release -r win-x64 --self-contained true "-p:Version=$env:VERSION" "-p:ApplicationManifest=$helperManifestPath" -o $shareTargetDir --nologo
+          if ($LASTEXITCODE -ne 0) { throw 'ShareTarget Windows publish failed.' }
+
+          $certDir = Join-Path $payload 'certs'
+          New-Item -ItemType Directory -Force -Path $certDir | Out-Null
+          Export-Certificate -Cert $cert -FilePath (Join-Path $certDir 'WeChatBridge.Windows.Dev.cer') -Force | Out-Null
+          Export-Certificate -Cert $cert -FilePath (Join-Path $certDir 'WeChatBridge.Windows.Dev.Root.cer') -Force | Out-Null
+
+          $msiDir = Join-Path $repoRoot 'windows\packaging\msi'
+          Copy-Item -LiteralPath (Join-Path $msiDir 'Register-ShareTarget.ps1'), (Join-Path $msiDir 'Unregister-ShareTarget.ps1') -Destination $payload -Force
+          Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE') -Destination (Join-Path $payload 'LICENSE.txt') -Force
+
+          $assets = Join-Path $payload 'Assets'
+          New-Item -ItemType Directory -Force -Path $assets | Out-Null
+          Get-ChildItem (Join-Path $repoRoot 'windows\packaging\SparsePackage\Assets') -File | Copy-Item -Destination $assets -Force
+
+          $msix = Join-Path $payload 'WeChatBridge.ShareTarget.msix'
+          & (Join-Path $repoRoot 'windows\scripts\pack-msix.ps1') `
+            -Publisher $cert.Subject `
+            -Version "$env:VERSION.0" `
+            -OutputPath $msix `
+            -ExternalContentDirectory $payload
+
+          $signTool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signTool) { throw 'signtool.exe was not found on the runner.' }
+
+          foreach ($file in @(
+            (Join-Path $payload 'WeChatBridge.Windows.exe'),
+            (Join-Path $shareTargetDir 'WeChatBridge.ShareTarget.exe'),
+            $msix
+          )) {
+            & $signTool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint /s My $file
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed for $file" }
+          }
+
+          $readme = @"
+          WeChatKB (微信流) Windows x64 Portable v$env:VERSION
+          ====================================================
+
+          1. 解压到固定目录（例如 C:\Apps\WeChatKB，后续请勿随意移动该目录）。
+          2. 首次使用如需在微信「转发到其他应用」中看到入口，请右键使用 PowerShell 运行：
+             .\Register-ShareTarget.ps1
+             （脚本会请求管理员权限导入本目录 certs\ 下的自签名公钥证书，并为当前用户注册 Share Target。）
+          3. 双击运行 WeChatBridge.Windows.exe 即可使用。
+          4. 如需卸载注册的分享入口，运行：
+             .\Unregister-ShareTarget.ps1
+          "@
+          [IO.File]::WriteAllText((Join-Path $payload 'README-Windows.txt'), $readme, [Text.UTF8Encoding]::new($false))
+
+          # Safety check: never package private key material.
+          if (Get-ChildItem $payload -Recurse -File | Where-Object Extension -in '.pfx', '.p12', '.key', '.pem') {
+            throw 'Private signing material detected in payload!'
+          }
+
+          $zipPath = Join-Path $distDir "WeChatKB-$env:VERSION-win-x64.zip"
+          Compress-Archive -Path "$payload\*" -DestinationPath $zipPath -Force
+          $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  WeChatKB-$env:VERSION-win-x64.zip" | Out-File -FilePath "$zipPath.sha256" -Encoding ascii
+          Write-Output "Built $zipPath ($hash)"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WeChatKB-${{ steps.meta.outputs.version }}-win-x64
+          path: |
+            windows/artifacts/release/WeChatKB-${{ steps.meta.outputs.version }}-win-x64.zip
+            windows/artifacts/release/WeChatKB-${{ steps.meta.outputs.version }}-win-x64.zip.sha256
+
+      - name: Attach Windows zip to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $zip = "windows/artifacts/release/WeChatKB-$env:VERSION-win-x64.zip"
+          $sha = "$zip.sha256"
+          $exists = $true
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -ne 0) { $exists = $false }
+          if ($exists) {
+            gh release upload $env:TAG $zip $sha --clobber
+          } else {
+            gh release create $env:TAG $zip $sha --title "WeChatKB（微信流）$env:TAG" --generate-notes
+          }
