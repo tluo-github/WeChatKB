@@ -234,7 +234,9 @@ struct HistoryPane: View {
         var items = targets.destinations.map { destination in
             SettingsAction(
                 id: "forward.\(destination.id)",
-                title: L10n.format("发给 %@", destination.title)
+                title: destination.action == .folder
+                    ? L10n.text("导出 Markdown")
+                    : L10n.format("发给 %@", destination.title)
             ) {
                 actions.perform(destination.action, destination.target, urls)
             }

@@ -2,25 +2,13 @@ import WeChatBridgeCore
 import SwiftUI
 
 /// The Share-menu entries, one switch each.
-///
-/// Lives on its own because two places need exactly this list: the 入口 pane and
-/// step 1 of the first-run guide. A second copy would be a second answer to
-/// "what does this switch do", and they would drift the first time one of them
-/// was touched.
 struct ShareEntryList: View {
     @ObservedObject var probe: ShareEntryProbe
-    /// Tighter in the first-run guide, where the rows and a footer have to fit
-    /// one unscrollable screen.
     var spacing: CGFloat = Space.l
-    /// The settings pane reads as one control surface; the guide keeps the
-    /// lighter list because it has a fixed height and no page around it.
     var carded = true
-    /// Settings uses terse state; onboarding keeps the explanatory copy.
     var compactDetails = false
-    var obsidianVaultPath: String?
-    /// Where 「沉淀到文件夹」 lands its notes; unlike the vault it always has a
-    /// value, so the row can name the folder straight away.
     var folderPath = ""
+    var cliTerminalName = "iTerm2"
     var customTargetCount = 0
     var configure: ((ShareAction) -> Void)?
 
@@ -81,7 +69,7 @@ struct ShareEntryList: View {
             HStack(spacing: Space.s) {
                 if compactDetails,
                    let configure,
-                   action == .obsidian || action == .folder || action == .custom {
+                   action == .folder || action.isCLIAgent || action == .custom {
                     Button(action == .custom ? L10n.text("管理…") : L10n.text("设置…")) {
                         configure(action)
                     }
@@ -97,15 +85,7 @@ struct ShareEntryList: View {
 
     @ViewBuilder
     private func entryIcon(_ action: ShareAction) -> some View {
-        if let bundleIdentifier = action.installedTargetBundleIdentifier,
-           InstalledApp.lookup(bundleIdentifier).isInstalled {
-            Image(nsImage: InstalledApp.lookup(bundleIdentifier).icon)
-                .resizable()
-                .interpolation(.high)
-                .frame(width: 24, height: 24)
-                .frame(width: 28)
-                .accessibilityHidden(true)
-        } else if let logo = Self.bundledLogo(for: action) {
+        if let logo = Self.bundledLogo(for: action) {
             Image(nsImage: logo)
                 .resizable()
                 .interpolation(.high)
@@ -122,19 +102,11 @@ struct ShareEntryList: View {
         }
     }
 
-    /// Until the first read lands there is nothing honest to draw, so the row
-    /// shows a spinner in the switch's place. Once it has, the switch stays on
-    /// screen for good: a click moves it at once, the election is read back
-    /// behind it — a second click meanwhile is ignored by the probe, and there
-    /// is no spinner for those few milliseconds, the user asked for none —
-    /// and a refusal moves it back, animated.
     @ViewBuilder
     private func control(for action: ShareAction) -> some View {
         if probe.state(of: action) == nil {
             ProgressView()
                 .controlSize(.small)
-                // The width of the switch it stands in for, so the row does not
-                // reflow when the answer arrives.
                 .frame(width: Self.switchWidth)
         } else if probe.state(of: action) == .unregistered {
             HStack(spacing: Space.s) {
@@ -152,8 +124,6 @@ struct ShareEntryList: View {
             get: { probe.isOn(action) },
             set: { probe.setEnabled($0, for: action) }
         )) {
-            // Hidden on screen, read aloud by VoiceOver: without it the switch
-            // announces itself as an unnamed control four times over.
             Text(action.entryTitle)
         }
         .toggleStyle(SwitchToggleStyle())
@@ -167,13 +137,8 @@ struct ShareEntryList: View {
         let file: String
         switch action {
         case .codex: file = "04-chatgpt.png"
-        case .claude: file = "03-claude.png"
-        case .doubao: file = "01-doubao.png"
-        case .qwen: file = "02-qwen.png"
-        case .workBuddy: file = "06-workbuddy.png"
-        case .weSight: file = "07-wesight.png"
-        case .obsidian: file = "05-obsidian.png"
-        case .deepSeekHarness, .collect, .folder, .clipboard, .custom: return nil
+        case .claudeCode: file = "03-claude.png"
+        case .folder, .collect, .agy, .clipboard, .custom: return nil
         }
         guard let url = Bundle.main.url(
             forResource: file,
@@ -183,14 +148,11 @@ struct ShareEntryList: View {
         return NSImage(contentsOf: url)
     }
 
-    /// Not private: the guide's art column draws the same menu, and a second
-    /// table of symbols would be a second answer to "which icon is this entry".
     static func symbol(for action: ShareAction) -> String {
         switch action {
-        case .codex, .claude, .doubao, .qwen, .workBuddy, .weSight, .deepSeekHarness: "paperplane"
-        case .obsidian: "book.closed"
+        case .folder: "doc.text"
         case .collect: "tray.and.arrow.down"
-        case .folder: "folder"
+        case .codex, .claudeCode, .agy: "terminal"
         case .clipboard: "doc.on.clipboard"
         case .custom: "paperplane.circle"
         }
@@ -199,21 +161,12 @@ struct ShareEntryList: View {
     private func detail(for action: ShareAction) -> String {
         if compactDetails {
             switch action {
-            case .codex, .claude, .doubao, .qwen, .workBuddy, .weSight, .deepSeekHarness:
-                guard let bundleIdentifier = action.installedTargetBundleIdentifier else {
-                    return L10n.text("未安装")
-                }
-                return InstalledApp.lookup(bundleIdentifier).isInstalled
-                    ? L10n.text("已安装")
-                    : L10n.text("未安装")
-            case .obsidian:
-                return obsidianVaultPath.map {
-                    URL(fileURLWithPath: $0, isDirectory: true).lastPathComponent
-                } ?? L10n.text("未选择知识库")
-            case .collect:
-                return L10n.text("多次分享，收齐后一起发送")
             case .folder:
                 return URL(fileURLWithPath: folderPath, isDirectory: true).lastPathComponent
+            case .collect:
+                return L10n.text("多次分享，收齐后一起导出或发送")
+            case .codex, .claudeCode, .agy:
+                return L10n.format("通过 %@ 粘贴 Markdown 路径", cliTerminalName)
             case .clipboard:
                 return L10n.text("只复制，不自动粘贴")
             case .custom:
@@ -224,36 +177,22 @@ struct ShareEntryList: View {
         }
 
         switch action {
-        case .codex: return L10n.text("激活 ChatGPT 并直接粘贴到输入框。")
-        case .claude: return L10n.text("激活 Claude 并直接粘贴到输入框。")
-        case .doubao: return L10n.text("激活豆包并直接粘贴到输入框。")
-        case .qwen: return L10n.text("激活千问办公并直接粘贴到输入框。")
-        case .workBuddy: return L10n.text("激活 WorkBuddy 并直接粘贴到输入框。")
-        case .weSight: return L10n.text("激活 WeSight 并直接粘贴到输入框。")
-        case .deepSeekHarness: return L10n.text("激活 DeepSeek Harness 并直接粘贴到输入框。")
-        case .obsidian: return L10n.text("把聊天记录转成 Markdown，写入选定的 Obsidian 知识库。")
-        case .collect: return L10n.text("多次分享，收齐后一起发送")
-        case .folder: return L10n.text("把聊天记录转成 Markdown 和附件，写入选定的文件夹。")
+        case .folder: return L10n.text("把聊天记录转成标准 Markdown 与附件，按聊天名归档到知识库。")
+        case .collect: return L10n.text("超过 100 条分批收集，收齐后一次导出 Markdown 或发给 CLI。")
+        case .codex: return L10n.text("导出 Markdown 后激活 iTerm2/终端并粘贴路径，方便 Codex 读取。")
+        case .claudeCode: return L10n.text("导出 Markdown 后激活 iTerm2/终端并粘贴路径，方便 Claude Code 读取。")
+        case .agy: return L10n.text("导出 Markdown 后激活 iTerm2/终端并粘贴路径，方便 agy 读取。")
         case .clipboard: return L10n.text("只放进剪贴板，去哪儿按 ⌘V 由你决定。")
-        case .custom: return L10n.text("转发时从你自己的清单里挑一个 App，激活它并粘贴。")
+        case .custom: return L10n.text("转发时从你自己的清单里挑一个 App 或终端，激活它并粘贴。")
         }
     }
 
     private func detailIsWarning(for action: ShareAction) -> Bool {
         guard compactDetails else { return false }
         switch action {
-        case .codex, .claude, .doubao, .qwen, .workBuddy, .weSight, .deepSeekHarness:
-            return action.installedTargetBundleIdentifier.map {
-                !InstalledApp.lookup($0).isInstalled
-            } ?? true
-        case .obsidian:
-            return obsidianVaultPath == nil
-        case .folder:
-            // Always somewhere to land: ~/Downloads out of the box.
-            return false
         case .custom:
             return customTargetCount == 0
-        case .collect, .clipboard:
+        case .folder, .collect, .codex, .claudeCode, .agy, .clipboard:
             return false
         }
     }

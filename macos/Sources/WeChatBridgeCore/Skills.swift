@@ -264,8 +264,6 @@ public struct SkillStore: Sendable {
     public static let officialSource = "official"
     /// Registry source for user-imported packages — not touched by official sync.
     public static let importedSource = "import"
-    /// Registry source for generated stubs of protected (cloud) skills.
-    public static let remoteSource = "remote"
     public static let maxBackups = 20
 
     private static let backupStampFormat = "yyyyMMddHHmmssSSS"
@@ -383,59 +381,6 @@ public struct SkillStore: Sendable {
         return SkillSyncReport(added: added, updated: updated, conflicts: conflicts)
     }
 
-    /// Keeps a generated stub SKILL.md for every protected catalog skill. The
-    /// stub is ours and carries no asset, so a changed one (new version, the
-    /// app moved and `cliPath` with it) is simply regenerated. A copy the app
-    /// once shipped in full is backed up before the stub replaces it; anything
-    /// else in the slot is a conflict and stays untouched.
-    @discardableResult
-    public func syncProtected(catalog: OfficialSkillCatalog, cliPath: String) throws -> SkillSyncReport {
-        var registry = registry()
-        var added = 0
-        var updated = 0
-        var conflicts: [String] = []
-
-        for skill in catalog.skills where skill.protection.isRemote && SkillId.isValid(skill.id) {
-            if let entry=registry[skill.id], let origin=skill.cloudOriginID,let release=skill.releaseID,
-               entry.source=="cloud-package:\(origin):\(release)",state(skill.id) == .ready { continue }
-            let staging = FileManager.default.temporaryDirectory
-                .appendingPathComponent("wechatbridge-stub-\(UUID().uuidString)", isDirectory: true)
-            defer { try? FileManager.default.removeItem(at: staging) }
-            try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-            try Data(SkillStub.markdown(for: skill, cliPath: cliPath).utf8)
-                .write(to: staging.appendingPathComponent("SKILL.md"))
-            let digest = try SkillPackage.packageDigest(at: staging)
-            let target = skillDirectory(skill.id)
-
-            guard pathExists(target) else {
-                try write(staging, to: target, backupAs: nil)
-                registry[skill.id] = remoteEntry(for: skill, digest: digest)
-                added += 1
-                continue
-            }
-            guard state(skill.id) == .ready, let stored = registry[skill.id] else {
-                conflicts.append(skill.id)
-                continue
-            }
-            guard stored.digest != digest || stored.source != Self.remoteSource else { continue }
-
-            if stored.source == Self.remoteSource {
-                try FileManager.default.removeItem(at: target)
-                try write(staging, to: target, backupAs: nil)
-            } else {
-                try write(staging, to: target, backupAs: "\(skill.id)-\(stored.version)")
-                pruneBackups()
-            }
-            registry[skill.id] = remoteEntry(for: skill, digest: digest)
-            updated += 1
-        }
-
-        if added + updated > 0 {
-            saveRegistry(registry)
-        }
-        return SkillSyncReport(added: added, updated: updated, conflicts: conflicts)
-    }
-
     /// Registers a user-supplied package directory (already extracted and
     /// validated by `SkillArchive`). Whatever currently occupies the slot — a
     /// ready copy, a conflicted one or a foreign directory — is moved into the
@@ -443,11 +388,7 @@ public struct SkillStore: Sendable {
     /// byte-identical re-import is a no-op that refreshes the stamp.
     @discardableResult
     public func `import`(source: URL, id: String, version: String) throws -> SkillLibraryEntry {
-        try registerPackage(source:source,id:id,version:version,sourceKind:Self.importedSource,modeAware:false)
-    }
-    public func importCloudPackage(source:URL,id:String,version:String,originID:String,releaseID:String) throws -> SkillLibraryEntry {
-        guard SkillId.isValid(id), !originID.isEmpty, !releaseID.isEmpty else { throw SkillError("invalid_cloud_package") }
-        return try registerPackage(source:source,id:id,version:version,sourceKind:"cloud-package:\(originID):\(releaseID)",modeAware:true)
+        try registerPackage(source: source, id: id, version: version, sourceKind: Self.importedSource, modeAware: false)
     }
     private func registerPackage(source:URL,id:String,version:String,sourceKind:String,modeAware:Bool) throws -> SkillLibraryEntry {
         _ = try SkillPackage.validatePackage(at:source)
@@ -517,16 +458,6 @@ public struct SkillStore: Sendable {
             version: skill.version,
             digest: digest,
             source: Self.officialSource,
-            syncedAt: clock()
-        )
-    }
-
-    private func remoteEntry(for skill: OfficialSkill, digest: String) -> SkillLibraryEntry {
-        SkillLibraryEntry(
-            id: skill.id,
-            version: skill.version,
-            digest: digest,
-            source: Self.remoteSource,
             syncedAt: clock()
         )
     }

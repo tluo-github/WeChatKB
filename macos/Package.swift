@@ -12,13 +12,8 @@ let package = Package(
         .executable(name: "WeChatBridge", targets: ["WeChatBridgeApp"]),
         .executable(name: "WeChatBridgeShare", targets: ["WeChatBridgeShare"]),
         .library(name: "WeChatBridgeCore", targets: ["WeChatBridgeCore"]),
-        .executable(name: "wcb", targets: ["wcb"]),
     ],
-    dependencies: [
-        // Only the app links it. The extensions never update anything, and a
-        // framework inside an appex would be a second copy to sign and notarise.
-        .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.9.6"),
-    ],
+    dependencies: [],
     targets: [
         // Built with `-application-extension` on purpose: the shared inbox code
         // runs inside the share extension, and the compiler is the only thing
@@ -34,7 +29,6 @@ let package = Package(
             name: "WeChatBridgeApp",
             dependencies: [
                 "WeChatBridgeCore",
-                .product(name: "Sparkle", package: "Sparkle"),
             ],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
@@ -56,13 +50,6 @@ let package = Package(
                     "-Xlinker", "-application_extension",
                 ])
             ]
-        ),
-        // The command-line bridge stub SKILL.md files point agents at to fetch
-        // protected skill bodies; shipped next to the app executable.
-        .executableTarget(
-            name: "wcb",
-            dependencies: ["WeChatBridgeCore"],
-            swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
             name: "WeChatBridgeDeliveryTests",

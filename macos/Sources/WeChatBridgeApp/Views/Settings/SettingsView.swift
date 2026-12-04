@@ -2,25 +2,11 @@ import AppKit
 import WeChatBridgeCore
 import SwiftUI
 
-/// The links the About pane offers. Constants, because a typo in a URL is not
-/// something a user can report usefully.
-enum AppLinks {
-    static let github = "https://github.com/freestylefly/WeChatBridge"
-    static let issues = "https://github.com/freestylefly/WeChatBridge/issues/new"
-    static let website = "https://render.qmuse.pub/p/muse/2413870555736078"
-
-    static func open(_ urlString: String) {
-        guard let url = URL(string: urlString) else { return }
-        NSWorkspace.shared.open(url)
-    }
-}
-
 enum SettingsTab: String, CaseIterable, Identifiable {
     case general
-    case account
+    case entries
     case scenes
     case skills
-    case entries
     case permissions
     case history
     case about
@@ -29,7 +15,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .account: L10n.text("账号与积分")
         case .general: L10n.text("通用")
         case .scenes: L10n.text("场景")
         case .skills: L10n.text("技能")
@@ -46,7 +31,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .account: "person.crop.circle"
         case .general: "slider.horizontal.3"
         case .scenes: "square.stack.3d.up"
         case .skills: "puzzlepiece.extension"
@@ -98,7 +82,6 @@ struct SettingsView: View {
     @ObservedObject var router: SettingsRouter
     @ObservedObject var forwardTargets: ForwardTargets
     @ObservedObject var skills: SkillLibrary
-    @ObservedObject var updater: AppUpdater
     let actions: SettingsActions
 
     /// Bound to no control on purpose. SwiftUI hands a freshly shown window's
@@ -168,11 +151,8 @@ struct SettingsView: View {
                 loginItem: loginItem,
                 authorization: authorization,
                 screenRecording: screenRecording,
-                updater: updater,
                 actions: actions
             )
-        case .account:
-            CloudPane(skills: skills)
         case .scenes:
             SceneSettingsView(preferences: preferences, skills: skills, router: router)
         case .skills:
@@ -189,7 +169,7 @@ struct SettingsView: View {
                 actions: actions
             )
         case .about:
-            AboutPane(updater: updater)
+            AboutPane()
         }
     }
 }

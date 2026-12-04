@@ -7,7 +7,7 @@ import Foundation
 /// distributed notification with a nil object and nil userInfo, which suits a
 /// signal that deliberately carries no data.
 public enum InboxSignal {
-    public static let didChange = Notification.Name("com.xiangming.wechatbridge.inbox.didChange")
+    public static let didChange = Notification.Name("com.wechatkb.inbox.didChange")
 
     /// iOS has no distributed notifications; the Darwin notify center is the
     /// payload-free equivalent there, and it reaches across the app group too.

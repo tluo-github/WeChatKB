@@ -53,8 +53,8 @@ public struct ForwardTarget: Codable, Hashable, Sendable, Identifiable {
 /// Local ad-hoc builds use the app's own defaults, because touching a
 /// TCC-protected group container without a Team ID asks for App Data access.
 public struct ForwardTargetStore: Sendable {
-    public static let defaultsKey = "com.xiangming.wechatbridge.forwardTargets"
-    public static let lastUsedKey = "com.xiangming.wechatbridge.lastForwardTarget"
+    public static let defaultsKey = "com.wechatkb.forwardTargets"
+    public static let lastUsedKey = "com.wechatkb.lastForwardTarget"
 
     private let appGroupIdentifier: String
     private let storageMode: AppGroup.StorageMode

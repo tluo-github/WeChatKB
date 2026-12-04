@@ -131,11 +131,11 @@ final class HistoryLabelTests: XCTestCase {
 
     func testAMenuRowNamesTheFilesTheEntryAndTheTime() {
         let at = date(month: 9, day: 5, hour: 14, minute: 32)
-        let batch = makeBatch(names: ["聊天记录.zip", "b.zip", "c.zip"], createdAt: at, action: .claude)
+        let batch = makeBatch(names: ["聊天记录.zip", "b.zip", "c.zip"], createdAt: at, action: .claudeCode)
 
         XCTAssertEqual(
             HistoryLabel.menuTitle(for: batch, now: at, locale: locale, timeZone: zone),
-            "聊天记录.zip 等 3 个 · 发给 Claude · 14:32"
+            "聊天记录.zip 等 3 个 · 发给 Claude Code · 14:32"
         )
     }
 
@@ -154,7 +154,7 @@ final class HistoryLabelTests: XCTestCase {
     private func makeBatch(
         names: [String],
         createdAt: Date = Date(),
-        action: ShareAction = .claude,
+        action: ShareAction = .claudeCode,
         targetName: String? = nil,
         chatName: String? = nil,
         sceneName: String? = nil

@@ -97,8 +97,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let settingsRouter = SettingsRouter()
     let forwardTargets = ForwardTargets()
     let skills = SkillLibrary()
-    /// Started only in a real bundle — see `AppUpdater`.
-    let updater = AppUpdater()
     private var actionRunner: ActionRunner?
     private var sceneShortcuts: SceneShortcutController?
     private var collectionCoordinator: CollectionCoordinator?
@@ -200,7 +198,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 router: settingsRouter,
                 forwardTargets: forwardTargets,
                 skills: skills,
-                updater: updater,
                 actions: settingsActions
             )
         }
@@ -214,11 +211,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         statusItem = StatusItemController(
-            model: model, updater: updater,
+            model: model,
             openSettings: { [weak self] tab in self?.openMainWindow(tab) }
         )
-        updater.showUpdatePane = { [weak self] in self?.openMainWindow(.about) }
-        updater.checkForUpdatesInBackgroundIfDue()
         model.start()
         model.reload()
         if let tab = pendingSettingsTab {
@@ -282,10 +277,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// the app's front door onto a settings pane. `AppLink` explains why.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls where url.scheme == AppLink.scheme {
-            if url.host == "cloud", url.path == "/authorize" {
-                openMainWindow(.account)
-                continue
-            }
             // An unknown path still opens the window: the user asked for WeChatBridge,
             // and silence would look like the button did nothing.
             openMainWindow(AppLink.settingsPath(of: url).flatMap(SettingsTab.init(rawValue:)))

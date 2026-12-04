@@ -10,41 +10,42 @@ import WeChatBridgeCore
 final class CollectionAppTests: XCTestCase {
     @MainActor
     func testKnowledgeDeliverySeparatesChatsWithIdenticalParticipants() async throws {
-        for action in [ShareAction.obsidian, .folder] {
-            let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: root) }
-            let prefs = preferences()
-            let model = AppModel(preferences: prefs)
-            model.start(inbox: Inbox(root: root), watch: false, removal: .delete)
-            let destination = root.appendingPathComponent("Notes")
-            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-            prefs.obsidianVaultPath = destination.path
-            prefs.folderDeliveryPath = destination.path
-            let first = try share(in: model.inbox!, action: .collect)
-            let second = try share(in: model.inbox!, action: .collect)
-            model.reload()
-            XCTAssertTrue(model.setBatchConversation(first, name: "研发群"))
-            XCTAssertTrue(model.setBatchConversation(second, name: "客户群"))
-            let group = try XCTUnwrap(model.collectionLedger.current)
-            let urls = try XCTUnwrap(model.freezeCollection(group.id))
-            let runner = collectionRunner(model: model, preferences: prefs)
-            let succeeded: Bool = await withCheckedContinuation { continuation in
-                runner.deliverCollection(ArrivedBatch(action: action, urls: urls), scene: nil) { success, _ in
-                    continuation.resume(returning: success)
-                }
+        let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let prefs = preferences()
+        let model = AppModel(preferences: prefs)
+        model.start(inbox: Inbox(root: root), watch: false, removal: .delete)
+        let destination = root.appendingPathComponent("Notes")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        prefs.folderDeliveryPath = destination.path
+        prefs.folderDeliverySubfolder = "WeChatKB"
+        let first = try share(in: model.inbox!, action: .collect)
+        let second = try share(in: model.inbox!, action: .collect)
+        model.reload()
+        XCTAssertTrue(model.setBatchConversation(first, name: "研发群"))
+        XCTAssertTrue(model.setBatchConversation(second, name: "客户群"))
+        let group = try XCTUnwrap(model.collectionLedger.current)
+        let urls = try XCTUnwrap(model.freezeCollection(group.id))
+        let runner = collectionRunner(model: model, preferences: prefs)
+        let succeeded: Bool = await withCheckedContinuation { continuation in
+            runner.deliverCollection(ArrivedBatch(action: .folder, urls: urls), scene: nil) { success, _ in
+                continuation.resume(returning: success)
             }
-            XCTAssertTrue(succeeded, "Successful writes must be recognized even within the same second")
-            let notes = destination.appendingPathComponent("微信流")
-            let names = try FileManager.default.contentsOfDirectory(atPath: notes.path).filter { $0.hasSuffix(".md") }
-            XCTAssertEqual(Set(names), ["研发群的聊天.md", "客户群的聊天.md"])
-            for name in ["研发群", "客户群"] {
-                let text = try String(contentsOf: notes.appendingPathComponent(name + "的聊天.md"), encoding: .utf8)
-                XCTAssertTrue(text.contains("chat: \"" + name + "\""))
-                XCTAssertTrue(text.contains("messages: 100"))
-            }
-            XCTAssertEqual(model.batchConversation(first), "研发群")
-            XCTAssertEqual(model.batchConversation(second), "客户群")
         }
+        XCTAssertTrue(succeeded, "Successful writes must be recognized even within the same second")
+        let kbRoot = destination.appendingPathComponent("WeChatKB")
+        let folders = try FileManager.default.contentsOfDirectory(atPath: kbRoot.path)
+        XCTAssertEqual(Set(folders), ["研发群", "客户群"])
+        for name in ["研发群", "客户群"] {
+            let text = try String(
+                contentsOf: kbRoot.appendingPathComponent(name).appendingPathComponent(name + ".md"),
+                encoding: .utf8
+            )
+            XCTAssertTrue(text.contains("chat: \"" + name + "\""))
+            XCTAssertTrue(text.contains("messages: 100"))
+        }
+        XCTAssertEqual(model.batchConversation(first), "研发群")
+        XCTAssertEqual(model.batchConversation(second), "客户群")
     }
 
     @MainActor
@@ -56,7 +57,8 @@ final class CollectionAppTests: XCTestCase {
         model.start(inbox: Inbox(root: root), watch: false, removal: .delete)
         let destination = root.appendingPathComponent("Notes")
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-        prefs.obsidianVaultPath = destination.path
+        prefs.folderDeliveryPath = destination.path
+        prefs.folderDeliverySubfolder = "WeChatKB"
         let first = try share(in: model.inbox!, action: .collect)
         let second = try share(in: model.inbox!, action: .collect, messageCount: 86)
         model.reload()
@@ -66,16 +68,14 @@ final class CollectionAppTests: XCTestCase {
         let urls = try XCTUnwrap(model.freezeCollection(group.id))
         let runner = collectionRunner(model: model, preferences: prefs)
         let succeeded: Bool = await withCheckedContinuation { continuation in
-            runner.deliverCollection(ArrivedBatch(action: .obsidian, urls: urls), scene: nil) { success, _ in
+            runner.deliverCollection(ArrivedBatch(action: .folder, urls: urls), scene: nil) { success, _ in
                 continuation.resume(returning: success)
             }
         }
         XCTAssertTrue(succeeded)
-        let notes = destination.appendingPathComponent("微信流")
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: notes.path).filter { $0.hasSuffix(".md") }, ["产品讨论群的聊天.md"])
-        let text = try String(contentsOf: notes.appendingPathComponent("产品讨论群的聊天.md"), encoding: .utf8)
-        // Both fixtures share 85 text messages. Their final video messages
-        // have different timestamps, so the merged note has 101 unique records.
+        let chatDir = destination.appendingPathComponent("WeChatKB/产品讨论群")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: chatDir.path).filter { $0.hasSuffix(".md") }, ["产品讨论群.md"])
+        let text = try String(contentsOf: chatDir.appendingPathComponent("产品讨论群.md"), encoding: .utf8)
         XCTAssertTrue(text.contains("messages: 101"))
         XCTAssertEqual(text.components(separatedBy: "讨论消息 1：").count - 1, 1)
     }
@@ -270,7 +270,7 @@ final class CollectionAppTests: XCTestCase {
         let router = SettingsRouter()
         router.tab = .history
         let actions = SettingsActions(perform: { _, _, _ in }, showEntries: {}, openCollection: { id, delivery in coordinator.show(id, delivery: delivery) }, restartOnboarding: {})
-        let history = SettingsView(model: model, preferences: prefs, loginItem: LoginItem(), authorization: AccessibilityAuthorization(), screenRecording: ScreenRecordingAuthorization(), router: router, forwardTargets: targets, skills: SkillLibrary(), updater: AppUpdater(), actions: actions)
+        let history = SettingsView(model: model, preferences: prefs, loginItem: LoginItem(), authorization: AccessibilityAuthorization(), screenRecording: ScreenRecordingAuthorization(), router: router, forwardTargets: targets, skills: SkillLibrary(), actions: actions)
         let host = NSHostingView(rootView: history)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

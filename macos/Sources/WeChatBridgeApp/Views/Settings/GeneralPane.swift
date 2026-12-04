@@ -7,7 +7,6 @@ struct GeneralPane: View {
     @ObservedObject var loginItem: LoginItem
     @ObservedObject var authorization: AccessibilityAuthorization
     @ObservedObject var screenRecording: ScreenRecordingAuthorization
-    @ObservedObject var updater: AppUpdater
     let actions: SettingsActions
 
     @StateObject private var entries = ShareEntryProbe()
@@ -73,16 +72,11 @@ struct GeneralPane: View {
             GeneralCard(title: L10n.text("软件与帮助")) {
                 VStack(spacing: 0) {
                     GeneralSettingRow(
-                        systemImage: "arrow.triangle.2.circlepath",
-                        title: L10n.text("自动检查更新"),
-                        detail: L10n.text("每天检查一次安全更新。")
+                        systemImage: "lock.shield",
+                        title: L10n.text("隐私模式"),
+                        detail: L10n.text("纯本地离线运行，不联网、不上传任何聊天数据。")
                     ) {
-                        Toggle(L10n.text("自动检查更新"), isOn: Binding(
-                            get: { updater.automaticallyChecksForUpdates },
-                            set: { updater.automaticallyChecksForUpdates = $0 }
-                        ))
-                        .toggleStyle(SwitchToggleStyle())
-                        .labelsHidden()
+                        StatusPill(text: L10n.text("离线本地"), tone: .live)
                     }
                     .padding(.vertical, 11)
 
@@ -93,9 +87,7 @@ struct GeneralPane: View {
                         title: L10n.text("当前版本"),
                         subtitle: AppVersion.short + " (" + AppVersion.build + ")"
                     ) {
-                        Button(L10n.text("检查更新…")) { updater.checkForUpdates() }
-                            .buttonStyle(SettingsActionButtonStyle())
-                            .disabled(!updater.canCheckForUpdates)
+                        EmptyView()
                     }
                     .padding(.vertical, 11)
 

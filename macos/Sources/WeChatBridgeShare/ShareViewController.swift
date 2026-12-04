@@ -234,7 +234,7 @@ final class ShareViewController: NSViewController {
         launchContainingApp()
         context.cancelRequest(
             withError: NSError(
-                domain: "com.xiangming.wechatbridge.share",
+                domain: "com.wechatkb.share",
                 code: 1,
                 userInfo: [NSLocalizedDescriptionKey: message]
             )

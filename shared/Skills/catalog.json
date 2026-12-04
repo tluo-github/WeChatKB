@@ -8,11 +8,9 @@
       "version": "1.0.0",
       "package": "wechat-article-extract",
       "supported_agents": [
-        "chatGPTCodex",
-        "claude",
-        "doubao",
-        "qwenWork",
-        "workBuddy"
+        "codex",
+        "claudeCode",
+        "agy"
       ]
     },
     {
@@ -22,11 +20,9 @@
       "version": "1.0.0",
       "package": "wechat-article-download",
       "supported_agents": [
-        "chatGPTCodex",
-        "claude",
-        "doubao",
-        "qwenWork",
-        "workBuddy"
+        "codex",
+        "claudeCode",
+        "agy"
       ]
     },
     {
@@ -36,11 +32,9 @@
       "version": "1.0.0",
       "package": "wechat-video-download",
       "supported_agents": [
-        "chatGPTCodex",
-        "claude",
-        "doubao",
-        "qwenWork",
-        "workBuddy"
+        "codex",
+        "claudeCode",
+        "agy"
       ]
     },
     {
@@ -50,11 +44,9 @@
       "version": "1.0.0",
       "package": "video-information-reading",
       "supported_agents": [
-        "chatGPTCodex",
-        "claude",
-        "doubao",
-        "qwenWork",
-        "workBuddy"
+        "codex",
+        "claudeCode",
+        "agy"
       ]
     }
   ]

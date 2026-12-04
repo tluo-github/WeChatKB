@@ -15,7 +15,7 @@ public enum AppGroup {
     /// Used by `swift run`, unit tests and previews, which have no bundle.
     /// Team-prefixed because macOS provisions app groups per team, and the same
     /// literal then works for both an ad-hoc local build and a Developer ID one.
-    public static let fallbackIdentifier = "DLKMC3ZRZQ.com.xiangming.wechatbridge.shared"
+    public static let fallbackIdentifier = "MZ9KV92QM2.com.wechatkb.shared"
 
     public static var identifier: String {
         let declared = Bundle.main.object(forInfoDictionaryKey: infoDictionaryKey) as? String

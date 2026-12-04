@@ -12,17 +12,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private let statusItem: NSStatusItem
     private let model: AppModel
-    private let updater: AppUpdater
     private let openSettings: (SettingsTab) -> Void
     private let menu = NSMenu()
 
     init(
         model: AppModel,
-        updater: AppUpdater,
         openSettings: @escaping (SettingsTab) -> Void
     ) {
         self.model = model
-        self.updater = updater
         self.openSettings = openSettings
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
@@ -78,17 +75,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         menu.addItem(item(L10n.text("设置…"), key: ",") { [weak self] in self?.openSettings(.general) })
         menu.addItem(item(L10n.text("关于 WeChatBridge…")) { [weak self] in self?.openSettings(.about) })
-        // Where a regular app keeps it: under the About item. A menu bar app
-        // has no application menu, so the status menu is the only one it has.
-        if let release = updater.availableUpdate {
-            menu.addItem(item(L10n.format("下载新版本 %@…", release.versionLabel)) {
-                AppLinks.open(release.pageURL.absoluteString)
-            })
-        } else {
-            menu.addItem(item(L10n.text("检查更新…"), enabled: updater.canCheckForUpdates) { [weak self] in
-                self?.updater.checkForUpdates()
-            })
-        }
         menu.addItem(.separator())
         menu.addItem(item(L10n.text("退出 WeChatBridge"), key: "q") { NSApp.terminate(nil) })
     }

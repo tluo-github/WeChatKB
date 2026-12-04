@@ -1,13 +1,18 @@
 import Foundation
 
-/// Writes a WeChat archive into a folder as Markdown plus a durable copy of
-/// the original ZIP. Keeping the archive makes a parsing change or a future
-/// converter able to rebuild the note without asking WeChat again.
+/// Writes WeChat archives into a local Markdown knowledge base, archived in a
+/// dedicated folder per chat:
 ///
-/// Two destinations share this assembly: 「沉淀到 Obsidian」 lands the note in
-/// a subfolder of the user's vault, and 「沉淀到文件夹」 lands it in a subfolder
-/// of the folder the user picked — the same shape either way. The note shape —
-/// `聊天名.md` plus `附件/` — is the same too.
+/// ```
+/// <folderPath>/<subfolder>/<chatName>/
+/// ├── <chatName>.md
+/// ├── attachments/     # unpacked images, videos, PDFs, documents
+/// └── archives/        # durable copy of the original WeChat ZIP
+/// ```
+///
+/// Standard CommonMark links (`![img](attachments/...)`, `[doc](attachments/...)`)
+/// ensure both humans and terminal CLI agents (Codex, Claude Code, agy) can read
+/// the conversation and inspect its attachments directly without unzipping.
 public enum KnowledgeDelivery {
     public enum Failure: LocalizedError {
         case notConfigured
@@ -15,38 +20,15 @@ public enum KnowledgeDelivery {
 
         public var errorDescription: String? {
             switch self {
-            case .notConfigured: return L10n.text("还没有选择 Obsidian 知识库文件夹。")
+            case .notConfigured: return L10n.text("还没有选择 Markdown 知识库文件夹。")
             case .unreadableArchive: return L10n.text("微信导出的文件无法读取，原始文件已保留。")
             }
         }
     }
 
-    /// The Obsidian entry: the vault is what the user configured, and the note
-    /// goes into a `微信流` (or named) subfolder of it.
-    @discardableResult
-    public static func deliver(
-        urls: [URL],
-        vaultPath: String,
-        subfolder: String,
-        chatName: String?,
-        sceneName: String?
-    ) throws -> [URL] {
-        let vault = URL(fileURLWithPath: vaultPath, isDirectory: true)
-        try FolderDelivery.validateFolder(vault)
-
-        let subfolderPath = DisplayName.subfolderPath(subfolder)
-        let folderName = subfolderPath.isEmpty ? "微信流" : subfolderPath
-        return try write(
-            urls: urls,
-            root: vault.appendingPathComponent(folderName, isDirectory: true),
-            chatName: chatName,
-            sceneName: sceneName
-        )
-    }
-
-    /// The folder entry: the folder is what the user configured, and the note
-    /// goes into a `微信流` (or named) subfolder of it — the same landing
-    /// shape the Obsidian entry writes inside its vault.
+    /// Exports one or more WeChat archives into `<folderPath>/<subfolder>/<chatName>/`.
+    /// Multiple archives for the same chat merge incrementally into the same `.md`
+    /// file with message deduplication.
     @discardableResult
     public static func deliver(
         urls: [URL],
@@ -59,19 +41,17 @@ public enum KnowledgeDelivery {
         try FolderDelivery.validateFolder(folder)
 
         let subfolderPath = DisplayName.subfolderPath(subfolder)
-        let folderName = subfolderPath.isEmpty ? "微信流" : subfolderPath
+        let root = subfolderPath.isEmpty
+            ? folder
+            : folder.appendingPathComponent(subfolderPath, isDirectory: true)
         return try write(
             urls: urls,
-            root: folder.appendingPathComponent(folderName, isDirectory: true),
+            root: root,
             chatName: chatName,
             sceneName: sceneName
         )
     }
 
-    /// The shared assembly: one `聊天名.md` (merged when a same-named note is
-    /// already there, uniquely numbered otherwise) and `附件/` holding the
-    /// original archive plus any media unpacked from it. `root` is created if
-    /// absent; its nearest existing parent must already be writable.
     @discardableResult
     private static func write(
         urls: [URL],
@@ -80,68 +60,91 @@ public enum KnowledgeDelivery {
         sceneName: String?
     ) throws -> [URL] {
         guard !urls.isEmpty else { throw Failure.unreadableArchive }
-        let attachments = root.appendingPathComponent("附件", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: attachments, withIntermediateDirectories: true)
 
         var written: [URL] = []
+        var writtenSet = Set<URL>()
         for url in urls {
             let data = try Data(contentsOf: url, options: .mappedIfSafe)
-            let transcript = try? WeChatNativeArchive.transcript(data)
-            guard let archive = try FolderDelivery.save(
-                [url],
-                to: attachments,
-                checkCancellation: {}
-            ).first else { throw Failure.unreadableArchive }
-            let media = extractMedia(
-                from: data,
-                transcript: transcript,
-                to: attachments
-            )
+            let isZip = url.pathExtension.lowercased() == "zip"
+            let transcript = isZip ? (try? WeChatNativeArchive.transcript(data)) : nil
 
-            let title = ObsidianNote.title(
+            let title = MarkdownNote.title(
                 chatName: chatName,
                 transcript: transcript,
                 archiveName: url.lastPathComponent
             )
-            let markdown = ObsidianNote.render(
+            let safeTitle = DisplayName.sanitize(title)
+            let chatDir = root.appendingPathComponent(safeTitle, isDirectory: true)
+            let attachmentsDir = chatDir.appendingPathComponent(MarkdownNote.attachmentsDirectoryName, isDirectory: true)
+            let archivesDir = chatDir.appendingPathComponent(MarkdownNote.archivesDirectoryName, isDirectory: true)
+            try FileManager.default.createDirectory(at: chatDir, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: attachmentsDir, withIntermediateDirectories: true)
+
+            let savedPrimary: URL
+            let media: [String: String]
+            if isZip {
+                try FileManager.default.createDirectory(at: archivesDir, withIntermediateDirectories: true)
+                guard let archive = try FolderDelivery.save(
+                    [url],
+                    to: archivesDir,
+                    checkCancellation: {}
+                ).first else { throw Failure.unreadableArchive }
+                savedPrimary = archive
+                media = extractMedia(
+                    from: data,
+                    transcript: transcript,
+                    to: attachmentsDir
+                )
+            } else {
+                guard let saved = try FolderDelivery.save(
+                    [url],
+                    to: attachmentsDir,
+                    checkCancellation: {}
+                ).first else { throw Failure.unreadableArchive }
+                savedPrimary = saved
+                media = [:]
+            }
+
+            let markdown = MarkdownNote.render(
                 title: title,
                 chatName: chatName,
                 sceneName: sceneName,
                 createdAt: Date(),
                 transcript: transcript,
-                archiveName: archive.lastPathComponent,
-                attachments: media
+                archiveName: savedPrimary.lastPathComponent,
+                attachments: media,
+                archiveIsStandaloneFile: !isZip
             )
-            let preferred = root.appendingPathComponent(DisplayName.sanitize(title) + ".md")
+            let preferred = chatDir.appendingPathComponent(safeTitle + ".md")
             if let transcript,
                let existing = try? String(contentsOf: preferred, encoding: .utf8) {
-                switch ObsidianNote.merge(
+                switch MarkdownNote.merge(
                     existingMarkdown: existing,
                     transcript: transcript,
                     attachments: media,
-                    archiveName: archive.lastPathComponent,
+                    archiveName: savedPrimary.lastPathComponent,
                     chatName: chatName,
                     sceneName: sceneName,
                     mergedAt: Date()
                 ) {
                 case .merged(let merged):
                     try Data(merged.utf8).write(to: preferred, options: .atomic)
-                    written.append(preferred)
+                    if writtenSet.insert(preferred).inserted { written.append(preferred) }
                     continue
                 case .nothingNew:
-                    written.append(preferred)
+                    if writtenSet.insert(preferred).inserted { written.append(preferred) }
                     continue
                 case .notApplicable:
                     break
                 }
             }
             let note = uniqueURL(
-                in: root,
-                name: DisplayName.sanitize(title) + ".md"
+                in: chatDir,
+                name: safeTitle + ".md"
             )
             try Data(markdown.utf8).write(to: note, options: .atomic)
-            written.append(note)
+            if writtenSet.insert(note).inserted { written.append(note) }
         }
         return written
     }
@@ -159,6 +162,7 @@ public enum KnowledgeDelivery {
             defer { try? FileManager.default.removeItem(at: staging) }
             let names = try WeChatNativeArchive.extract(data, to: staging)
                 .filter { $0 != transcript?.path }
+            guard !names.isEmpty else { return [:] }
             let sources = names.map { staging.appendingPathComponent($0) }
             let saved = try FolderDelivery.save(sources, to: attachments, checkCancellation: {})
             var result: [String: String] = [:]

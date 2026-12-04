@@ -7,46 +7,37 @@ struct PendingSceneSelection: Codable, Sendable, Hashable {
     var selectedAt: Date
 }
 
-/// One Dock switch and one retention window.
-/// Everything else about WeChatBridge's state lives in the shared inbox on disk, where
-/// both processes can see it.
+/// Local application preferences (100% offline, UserDefaults only).
 @MainActor
 final class Preferences: ObservableObject {
     private enum Key {
-        static let onboardingCompleted = "com.xiangming.wechatbridge.onboardingCompleted"
-        /// The one key here without the `com.xiangming.wechatbridge.` prefix. It is the name the
-        /// reference implementation uses and the name the acceptance check for
-        /// §11.2 reads, and a progress counter is worth less than the confusion
-        /// of two spellings of it.
+        static let onboardingCompleted = "com.wechatkb.onboardingCompleted"
         static let onboardingStep = "onboardingStep"
-        static let historyRetentionDays = "com.xiangming.wechatbridge.historyRetentionDays"
-        static let showInDock = "com.xiangming.wechatbridge.showInDock"
-        /// Kept only as the migration source for the old attached-prompt blob.
-        static let legacyPrompt = "com.xiangming.wechatbridge.attachedPrompt"
-        static let scenes = "com.xiangming.wechatbridge.scenes.v3"
-        static let scenesV2 = "com.xiangming.wechatbridge.scenes.v2"
-        static let askOnFirstScene = "com.xiangming.wechatbridge.askOnFirstScene"
-        static let groupMemory = "com.xiangming.wechatbridge.groupMemory.v1"
-        static let pendingScene = "com.xiangming.wechatbridge.pendingScene.v1"
-        static let obsidianVaultPath = "com.xiangming.wechatbridge.obsidianVaultPath"
-        static let obsidianSubfolder = "com.xiangming.wechatbridge.obsidianSubfolder"
-        static let folderDeliveryPath = "com.xiangming.wechatbridge.folderDeliveryPath"
-        static let folderDeliverySubfolder = "com.xiangming.wechatbridge.folderDeliverySubfolder"
+        static let historyRetentionDays = "com.wechatkb.historyRetentionDays"
+        static let showInDock = "com.wechatkb.showInDock"
+        static let legacyPrompt = "com.wechatkb.attachedPrompt"
+        static let scenes = "com.wechatkb.scenes.v3"
+        static let scenesV2 = "com.wechatkb.scenes.v2"
+        static let askOnFirstScene = "com.wechatkb.askOnFirstScene"
+        static let groupMemory = "com.wechatkb.groupMemory.v1"
+        static let pendingScene = "com.wechatkb.pendingScene.v1"
+        static let folderDeliveryPath = "com.wechatkb.folderDeliveryPath"
+        static let folderDeliverySubfolder = "com.wechatkb.folderDeliverySubfolder"
+        static let cliTerminalBundleIdentifier = "com.wechatkb.cliTerminalBundleIdentifier"
+        static let cliExportMarkdownBeforePaste = "com.wechatkb.cliExportMarkdownBeforePaste"
     }
 
-    /// A week: long enough that last Friday's chat export is still there on
-    /// Monday, short enough that the group container does not quietly become the
-    /// user's archive of every file they ever forwarded.
     static let defaultHistoryRetentionDays = 7
 
-    /// 「沉淀到文件夹」 needs somewhere to land on a fresh install before the
-    /// user has opened 设置, and ~/Downloads is the one folder every Mac has.
+    /// Default root directory for the Markdown knowledge base.
     static var defaultFolderDeliveryPath: String {
         FileManager.default
             .homeDirectoryForCurrentUser
-            .appendingPathComponent("Downloads", isDirectory: true)
+            .appendingPathComponent("Documents", isDirectory: true)
             .path
     }
+
+    static let defaultFolderDeliverySubfolder = "WeChatKB"
 
     private let defaults: UserDefaults
 
@@ -54,14 +45,9 @@ final class Preferences: ObservableObject {
         self.defaults = defaults
         onboardingCompleted = defaults.bool(forKey: Key.onboardingCompleted)
         onboardingStep = defaults.object(forKey: Key.onboardingStep) as? Int ?? 0
-        // `object(forKey:)` distinguishes "never set" from "set to 0"; a plain
-        // `integer(forKey:)` would silently turn a fresh install into "从不".
         historyRetentionDays = defaults.object(forKey: Key.historyRetentionDays) as? Int
             ?? Self.defaultHistoryRetentionDays
         showInDock = defaults.object(forKey: Key.showInDock) as? Bool ?? false
-        // New installs get the three starter scenes. Existing installs are
-        // migrated from the old prompt blob once, without changing the new
-        // well-known starter ids.
         scenes = defaults.data(forKey: Key.scenes)
             .flatMap { try? JSONDecoder().decode(SceneSettings.self, from: $0) }
             ?? defaults.data(forKey: Key.scenesV2)
@@ -74,25 +60,18 @@ final class Preferences: ObservableObject {
             .flatMap { try? JSONDecoder().decode([String: GroupMemory].self, from: $0) } ?? [:]
         pendingScene = defaults.data(forKey: Key.pendingScene)
             .flatMap { try? JSONDecoder().decode(PendingSceneSelection.self, from: $0) }
-        obsidianVaultPath = defaults.string(forKey: Key.obsidianVaultPath)
-        obsidianSubfolder = defaults.string(forKey: Key.obsidianSubfolder) ?? "微信流"
         folderDeliveryPath = defaults.string(forKey: Key.folderDeliveryPath)
             ?? Self.defaultFolderDeliveryPath
-        folderDeliverySubfolder = defaults.string(forKey: Key.folderDeliverySubfolder) ?? ""
+        folderDeliverySubfolder = defaults.string(forKey: Key.folderDeliverySubfolder)
+            ?? Self.defaultFolderDeliverySubfolder
+        cliTerminalBundleIdentifier = defaults.string(forKey: Key.cliTerminalBundleIdentifier) ?? ""
+        cliExportMarkdownBeforePaste = defaults.object(forKey: Key.cliExportMarkdownBeforePaste) as? Bool ?? true
     }
 
-    /// Set only by finishing the guide. Closing its window half way through is
-    /// not an answer, so the guide comes back on the next activation and picks
-    /// up at `onboardingStep`.
     @Published var onboardingCompleted: Bool {
         didSet { defaults.set(onboardingCompleted, forKey: Key.onboardingCompleted) }
     }
 
-    /// Which step of the guide is on screen, written on every step change.
-    ///
-    /// The permission step sends the user into System Settings, and macOS is
-    /// free to hand focus back — or not — whenever it likes; without this, a
-    /// user who came back an hour later would start again at step one.
     @Published var onboardingStep: Int {
         didSet { defaults.set(onboardingStep, forKey: Key.onboardingStep) }
     }
@@ -102,15 +81,10 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(historyRetentionDays, forKey: Key.historyRetentionDays) }
     }
 
-    /// The app is an accessory by default so a background launch from a share
-    /// extension does not bounce a Dock icon. Users who want one can opt in.
     @Published var showInDock: Bool {
         didSet { defaults.set(showInDock, forKey: Key.showInDock) }
     }
 
-    /// The scene library and the switch for each surface. Imported packages are
-    /// stored here; group facts live separately because they survive deleting a
-    /// scene or clearing history.
     @Published var scenes: SceneSettings {
         didSet {
             guard let data = try? JSONEncoder().encode(scenes) else { return }
@@ -118,8 +92,6 @@ final class Preferences: ObservableObject {
         }
     }
 
-    /// A group with no memory asks once and keeps the answer. Turning this off
-    /// uses keyword/fingerprint/default matching without interrupting a share.
     @Published var askOnFirstScene: Bool {
         didSet { defaults.set(askOnFirstScene, forKey: Key.askOnFirstScene) }
     }
@@ -141,30 +113,29 @@ final class Preferences: ObservableObject {
         }
     }
 
-    @Published var obsidianVaultPath: String? {
-        didSet { defaults.set(obsidianVaultPath, forKey: Key.obsidianVaultPath) }
-    }
-
-    @Published var obsidianSubfolder: String {
-        didSet { defaults.set(obsidianSubfolder, forKey: Key.obsidianSubfolder) }
-    }
-
-    /// Where 「沉淀到文件夹」 lands its notes. A real path, never `~`: the
-    /// folder entry ships working out of the box, and the tilde would have to
-    /// be re-expanded on every read for no gain.
+    /// Root folder for Markdown knowledge-base exports.
     @Published var folderDeliveryPath: String {
         didSet { defaults.set(folderDeliveryPath, forKey: Key.folderDeliveryPath) }
     }
 
-    /// The subfolder of the destination folder the note lands in, allowed to
-    /// name several levels with `/`. Empty means the `微信流` default — the
-    /// same fallback the Obsidian entry applies inside the vault.
+    /// Subfolder inside `folderDeliveryPath` (empty writes directly under `folderDeliveryPath`).
     @Published var folderDeliverySubfolder: String {
         didSet { defaults.set(folderDeliverySubfolder, forKey: Key.folderDeliverySubfolder) }
     }
 
-    /// Global scene shortcuts choose for the next share, not forever. A stale
-    /// choice is ignored rather than silently changing a later forward.
+    /// Explicit terminal/app bundle identifier for Codex / Claude Code / agy.
+    /// Empty means auto-detect: iTerm2 (`com.googlecode.iterm2`) first, then macOS Terminal.
+    @Published var cliTerminalBundleIdentifier: String {
+        didSet { defaults.set(cliTerminalBundleIdentifier, forKey: Key.cliTerminalBundleIdentifier) }
+    }
+
+    /// When forwarding to a terminal CLI (Codex / Claude Code / agy in iTerm2),
+    /// export the WeChat archive into clean Markdown + attachments first and
+    /// paste the `.md` file path instead of the raw `.zip` path.
+    @Published var cliExportMarkdownBeforePaste: Bool {
+        didSet { defaults.set(cliExportMarkdownBeforePaste, forKey: Key.cliExportMarkdownBeforePaste) }
+    }
+
     func selectSceneForNextForward(id: String) {
         pendingScene = PendingSceneSelection(sceneID: id, selectedAt: Date())
     }

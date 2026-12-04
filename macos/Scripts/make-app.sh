@@ -92,7 +92,6 @@ fi
 
 APP_BINARIES=()
 SHARE_BINARIES=()
-CLI_BINARIES=()
 BIN_DIRS=()
 for ARCH in "${ARCH_LIST[@]}"; do
 	case "$ARCH" in
@@ -100,11 +99,13 @@ for ARCH in "${ARCH_LIST[@]}"; do
 		*) echo "unsupported architecture: $ARCH" >&2; exit 1 ;;
 	esac
 	SCRATCH="$BUILD_ROOT/$ARCH"
-	swift build -c "$CONFIG" --triple "$ARCH-apple-macosx" --scratch-path "$SCRATCH" --product WeChatBridge
-	swift build -c "$CONFIG" --triple "$ARCH-apple-macosx" --scratch-path "$SCRATCH" --product WeChatBridgeShare
-	swift build -c "$CONFIG" --triple "$ARCH-apple-macosx" --scratch-path "$SCRATCH" --product wcb
-	BIN_DIR="$(swift build -c "$CONFIG" --triple "$ARCH-apple-macosx" --scratch-path "$SCRATCH" --show-bin-path)"
-	for PRODUCT in WeChatBridge WeChatBridgeShare wcb; do
+	# shellcheck disable=SC2086
+	swift build ${SWIFT_BUILD_FLAGS:-} -c "$CONFIG" --triple "$ARCH-apple-macosx" --scratch-path "$SCRATCH" --product WeChatBridge
+	# shellcheck disable=SC2086
+	swift build ${SWIFT_BUILD_FLAGS:-} -c "$CONFIG" --triple "$ARCH-apple-macosx" --scratch-path "$SCRATCH" --product WeChatBridgeShare
+	# shellcheck disable=SC2086
+	BIN_DIR="$(swift build ${SWIFT_BUILD_FLAGS:-} -c "$CONFIG" --triple "$ARCH-apple-macosx" --scratch-path "$SCRATCH" --show-bin-path)"
+	for PRODUCT in WeChatBridge WeChatBridgeShare; do
 		if [ ! -x "$BIN_DIR/$PRODUCT" ]; then
 			echo "missing $PRODUCT executable for $ARCH: $BIN_DIR/$PRODUCT" >&2
 			exit 1
@@ -116,17 +117,8 @@ for ARCH in "${ARCH_LIST[@]}"; do
 	done
 	APP_BINARIES+=("$BIN_DIR/WeChatBridge")
 	SHARE_BINARIES+=("$BIN_DIR/WeChatBridgeShare")
-	CLI_BINARIES+=("$BIN_DIR/wcb")
 	BIN_DIRS+=("$BIN_DIR")
 done
-
-# Sparkle ships as a universal binary framework, so the copy SwiftPM placed
-# beside the first architecture's build serves every architecture requested.
-SPARKLE_FRAMEWORK="${BIN_DIRS[0]}/Sparkle.framework"
-if [ ! -d "$SPARKLE_FRAMEWORK" ]; then
-	echo "missing embedded framework: $SPARKLE_FRAMEWORK" >&2
-	exit 1
-fi
 
 # An app extension is entered at NSExtensionMain, not main. If the linker flag
 # in Package.swift is ever dropped the appex still builds, still installs, and
@@ -137,24 +129,9 @@ if ! nm -u "${SHARE_BINARIES[0]}" | grep -F '_NSExtensionMain' >/dev/null; then
 fi
 
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Resources" "$APP/Contents/PlugIns"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/PlugIns"
 
 lipo -create "${APP_BINARIES[@]}" -output "$APP/Contents/MacOS/WeChatBridge"
-lipo -create "${CLI_BINARIES[@]}" -output "$APP/Contents/MacOS/wcb"
-ditto "$SPARKLE_FRAMEWORK" "$APP/Contents/Frameworks/Sparkle.framework"
-for ARCH in "${ARCH_LIST[@]}"; do
-	if ! lipo -archs "$APP/Contents/Frameworks/Sparkle.framework/Versions/Current/Sparkle" | tr ' ' '\n' | grep -Fx "$ARCH" >/dev/null; then
-		echo "Sparkle.framework is missing requested architecture $ARCH" >&2
-		exit 1
-	fi
-done
-# SwiftPM links the framework through @rpath. A shell-assembled app does not
-# inherit Xcode's LD_RUNPATH_SEARCH_PATHS, so the conventional location is
-# added before any signature is created. Only the app: the extensions never
-# link Sparkle.
-if ! otool -l "$APP/Contents/MacOS/WeChatBridge" | grep -F '@executable_path/../Frameworks' >/dev/null; then
-	install_name_tool -add_rpath '@executable_path/../Frameworks' "$APP/Contents/MacOS/WeChatBridge"
-fi
 SHARE_BINARY="$BUILD_ROOT/WeChatBridgeShare"
 lipo -create "${SHARE_BINARIES[@]}" -output "$SHARE_BINARY"
 
@@ -292,14 +269,16 @@ if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
 fi
 cp "$REPO_ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$REPO_ROOT/THIRD-PARTY-NOTICES.md" "$APP/Contents/Resources/THIRD-PARTY-NOTICES.md"
-ditto "$ROOT/Resources/Licenses" "$APP/Contents/Resources/Licenses"
+if [ -d "$ROOT/Resources/Licenses" ]; then
+	ditto "$ROOT/Resources/Licenses" "$APP/Contents/Resources/Licenses"
+fi
 ditto "$SHARED/AppLogos" "$APP/Contents/Resources/AppLogos"
 ditto "$SHARED/Skills" "$APP/Contents/Resources/Skills"
 
 # Repository fallbacks are useful for `swift run`, but a distributable binary
 # must never reveal the builder's absolute checkout path.
 if [ "$CONFIG" = "release" ]; then
-	RELEASE_BINARIES=("$APP/Contents/MacOS/WeChatBridge" "$APP/Contents/MacOS/wcb")
+	RELEASE_BINARIES=("$APP/Contents/MacOS/WeChatBridge")
 	for SLOT_ROW in "${SHARE_SLOTS[@]}"; do
 		IFS='|' read -r _ APPEX_NAME _ _ _ <<< "$SLOT_ROW"
 		RELEASE_BINARIES+=("$APP/Contents/PlugIns/$APPEX_NAME.appex/Contents/MacOS/$APPEX_NAME")
@@ -317,32 +296,10 @@ if [ "$DISTRIBUTION" = "1" ]; then
 	SIGN_FLAGS+=(--options runtime --timestamp)
 fi
 
-# Inside out. Signing the app first would seal a hash of unsigned nested code,
-# and codesign --deep is not a substitute for signing it explicitly. Sparkle
-# carries executable code several levels below the framework; Downloader.xpc
-# keeps its upstream entitlement metadata, everything else gets a fresh
-# signature.
-SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
-SPARKLE_VERSION="$SPARKLE/Versions/Current"
-if [ -e "$SPARKLE_VERSION/XPCServices/Downloader.xpc" ]; then
-	codesign "${SIGN_FLAGS[@]}" --preserve-metadata=entitlements "$SPARKLE_VERSION/XPCServices/Downloader.xpc"
-fi
-for COMPONENT in \
-	"$SPARKLE_VERSION/XPCServices/Installer.xpc" \
-	"$SPARKLE_VERSION/Autoupdate" \
-	"$SPARKLE_VERSION/Updater.app"; do
-	# The XCFramework can omit an optional component while leaving its
-	# top-level symlink behind. Sign what is present; the framework signature
-	# below still seals the complete bundle.
-	if [ -e "$COMPONENT" ]; then
-		codesign "${SIGN_FLAGS[@]}" "$COMPONENT"
-	fi
-done
-codesign "${SIGN_FLAGS[@]}" "$SPARKLE"
+# Inside out: sign every nested share extension first, then the host app.
 for SLOT_APPEX in "${APPEX_PATHS[@]}"; do
 	codesign "${SIGN_FLAGS[@]}" --entitlements "$BUILT_ENTITLEMENTS/WeChatBridgeShare.entitlements" "$SLOT_APPEX"
 done
-codesign "${SIGN_FLAGS[@]}" --identifier "com.xiangming.wechatbridge.wcb" "$APP/Contents/MacOS/wcb"
 codesign "${SIGN_FLAGS[@]}" --entitlements "$BUILT_ENTITLEMENTS/WeChatBridge.entitlements" "$APP"
 
 codesign --verify --deep --strict --verbose=2 "$APP"

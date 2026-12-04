@@ -26,7 +26,7 @@ enum ShareEntryState: Sendable, Equatable {
 /// every call — reads included — exits 1 with an empty stdout and
 /// `match: unauthorized discovery flag (PKDiscoverAll)` on stderr, because pkd
 /// refuses a sandboxed client. Without the entitlement the same calls exit 0,
-/// `-m` prints `+    com.xiangming.wechatbridge.ShareCodex(0.1.0)`, and an `-e ignore`
+/// `-m` prints `+    com.wechatkb.ShareCodex(0.1.0)`, and an `-e ignore`
 /// flips the next read to `-`. See ADR-0006's 取舍 section.
 @MainActor
 final class ShareEntryProbe: ObservableObject {
@@ -151,7 +151,7 @@ final class ShareEntryProbe: ObservableObject {
     /// forward into a 「没有切到前台」 failure. Concurrent, because a switch
     /// flipped during a refresh must not queue behind nine reads.
     private nonisolated static let queue = DispatchQueue(
-        label: "com.xiangming.wechatbridge.share-entry-probe",
+        label: "com.wechatkb.share-entry-probe",
         qos: .userInitiated,
         attributes: .concurrent
     )

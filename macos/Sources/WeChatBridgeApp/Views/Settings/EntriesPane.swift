@@ -3,11 +3,6 @@ import WeChatBridgeCore
 import SwiftUI
 
 /// What the Share menu offers, and the switches that decide which of it shows.
-///
-/// The list itself is fixed at build time — macOS builds that menu from signed
-/// extension bundles — but which entries are live is the user's call, and it is
-/// made here rather than three panes deep in System Settings. See
-/// `ShareEntryProbe` for why the app is not sandboxed.
 struct EntriesPane: View {
     @ObservedObject var targets: ForwardTargets
     @ObservedObject var preferences: Preferences
@@ -25,13 +20,13 @@ struct EntriesPane: View {
             ShareEntryList(
                 probe: probe,
                 compactDetails: true,
-                obsidianVaultPath: preferences.obsidianVaultPath,
                 folderPath: preferences.folderDeliveryPath,
+                cliTerminalName: resolvedCLITerminalName,
                 customTargetCount: targets.targets.count
             ) { action in
                 switch action {
-                case .obsidian: configuration = .obsidian
                 case .folder: configuration = .folder
+                case .codex, .claudeCode, .agy: configuration = .cli
                 case .custom: configuration = .custom
                 default: break
                 }
@@ -60,10 +55,10 @@ struct EntriesPane: View {
                 }
 
                 switch item {
-                case .obsidian:
-                    obsidianSettings
                 case .folder:
                     folderSettings
+                case .cli:
+                    cliSettings
                 case .custom:
                     ForwardTargetList(targets: targets)
                 }
@@ -73,67 +68,27 @@ struct EntriesPane: View {
             .frame(minHeight: 220, alignment: .topLeading)
         }
         .onAppear { probe.refresh() }
-        // The entries can still be changed in System Settings, and the user
-        // comes straight back afterwards, so this is re-read on every
-        // activation rather than once.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             probe.refresh()
         }
     }
 
-    private var obsidianSettings: some View {
-        VStack(spacing: 0) {
-            SettingRow(
-                title: L10n.text("知识库文件夹"),
-                detail: preferences.obsidianVaultPath.map {
-                    URL(fileURLWithPath: $0, isDirectory: true).lastPathComponent
-                } ?? L10n.text("尚未选择"),
-                alignment: .center
-            ) {
-                HStack(spacing: Space.s) {
-                    if let path = preferences.obsidianVaultPath {
-                        Button(L10n.text("在 Finder 中显示")) {
-                            NSWorkspace.shared.activateFileViewerSelecting([
-                                URL(fileURLWithPath: path, isDirectory: true)
-                            ])
-                        }
-                        .buttonStyle(SettingsActionButtonStyle())
-                    }
-                    Button(L10n.text("选择文件夹…")) { chooseObsidianVault() }
-                        .buttonStyle(SettingsActionButtonStyle())
-                }
-            }
-            .padding(Space.m)
-
-            Rectangle()
-                .fill(Theme.stroke)
-                .frame(height: Stroke.hairline)
-                .padding(.leading, Space.m)
-
-            SettingRow(
-                title: L10n.text("子文件夹"),
-                detail: L10n.text("聊天 Markdown 与原始 ZIP 会写入这个目录。"),
-                alignment: .center
-            ) {
-                TextField(L10n.text("子文件夹"), text: $preferences.obsidianSubfolder)
-                    .textFieldStyle(SettingsTextFieldStyle())
-                    .frame(width: SettingsControlMetrics.actionWidth)
-            }
-            .padding(Space.m)
+    private var resolvedCLITerminalName: String {
+        let configured = preferences.cliTerminalBundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !configured.isEmpty {
+            let app = InstalledApp.lookup(configured)
+            return app.name ?? configured
         }
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                .strokeBorder(Theme.stroke, lineWidth: Stroke.hairline)
-        )
+        if InstalledApp.lookup("com.googlecode.iterm2").isInstalled {
+            return InstalledApp.lookup("com.googlecode.iterm2").name ?? "iTerm2"
+        }
+        return InstalledApp.lookup("com.apple.Terminal").name ?? "Terminal"
     }
 
-    /// Two rows, the same pair the Obsidian entry shows: where the folder is,
-    /// then the subfolder of it the note lands in (`微信流` unless named).
     private var folderSettings: some View {
         VStack(spacing: 0) {
             SettingRow(
-                title: L10n.text("目标文件夹"),
+                title: L10n.text("知识库目录"),
                 detail: URL(
                     fileURLWithPath: preferences.folderDeliveryPath,
                     isDirectory: true
@@ -160,7 +115,7 @@ struct EntriesPane: View {
 
             SettingRow(
                 title: L10n.text("子文件夹"),
-                detail: L10n.text("聊天 Markdown 与原始 ZIP 会写入这个目录。"),
+                detail: L10n.text("按聊天名归档为独立目录，含 Markdown、attachments 与 archives。"),
                 alignment: .center
             ) {
                 TextField(L10n.text("子文件夹"), text: $preferences.folderDeliverySubfolder)
@@ -176,15 +131,72 @@ struct EntriesPane: View {
         )
     }
 
-    private func chooseObsidianVault() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.canCreateDirectories = true
-        panel.prompt = L10n.text("选择知识库")
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
-        preferences.obsidianVaultPath = folder.path
+    private var cliSettings: some View {
+        VStack(spacing: 0) {
+            SettingRow(
+                title: L10n.text("目标终端"),
+                detail: L10n.format("当前使用：%@（优先 iTerm2，未安装时回退终端）", resolvedCLITerminalName),
+                alignment: .center
+            ) {
+                Picker(L10n.text("目标终端"), selection: $preferences.cliTerminalBundleIdentifier) {
+                    Text(L10n.text("自动（优先 iTerm2）")).tag("")
+                    ForEach(installedTerminalOptions, id: \.bundleIdentifier) { option in
+                        Text(option.name).tag(option.bundleIdentifier)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: SettingsControlMetrics.actionWidth)
+            }
+            .padding(Space.m)
+
+            Rectangle()
+                .fill(Theme.stroke)
+                .frame(height: Stroke.hairline)
+                .padding(.leading, Space.m)
+
+            SettingRow(
+                title: L10n.text("先导出为 Markdown"),
+                detail: L10n.text("转发到 Codex / Claude Code / agy 前先转为标准 Markdown 并粘贴 .md 路径。"),
+                alignment: .center
+            ) {
+                Toggle(L10n.text("先导出为 Markdown"), isOn: $preferences.cliExportMarkdownBeforePaste)
+                    .toggleStyle(SwitchToggleStyle())
+                    .labelsHidden()
+            }
+            .padding(Space.m)
+        }
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(Theme.stroke, lineWidth: Stroke.hairline)
+        )
+    }
+
+    private var installedTerminalOptions: [(bundleIdentifier: String, name: String)] {
+        let candidates = [
+            "com.googlecode.iterm2",
+            "com.apple.Terminal",
+            "dev.warp.Warp-Stable",
+            "com.mitchellh.ghostty",
+            "net.kovidgoyal.kitty",
+            "org.alacritty",
+            "com.github.wez.wezterm",
+            "com.openai.codex",
+            "com.anthropic.claudefordesktop",
+        ]
+        var result: [(String, String)] = []
+        for id in candidates {
+            let app = InstalledApp.lookup(id)
+            if let name = app.name {
+                result.append((id, name))
+            }
+        }
+        let configured = preferences.cliTerminalBundleIdentifier
+        if !configured.isEmpty, !result.contains(where: { $0.0 == configured }) {
+            let name = InstalledApp.lookup(configured).name ?? configured
+            result.append((configured, name))
+        }
+        return result
     }
 
     private func chooseDeliveryFolder() {
@@ -204,16 +216,16 @@ struct EntriesPane: View {
 }
 
 private enum EntryConfiguration: String, Identifiable {
-    case obsidian
     case folder
+    case cli
     case custom
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .obsidian: L10n.text("Obsidian 沉淀")
-        case .folder: L10n.text("文件夹沉淀")
+        case .folder: L10n.text("Markdown 知识库设置")
+        case .cli: L10n.text("终端 CLI 转发设置")
         case .custom: L10n.text("「发送到自定义」的应用")
         }
     }

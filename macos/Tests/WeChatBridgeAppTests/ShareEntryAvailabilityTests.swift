@@ -19,9 +19,9 @@ final class ShareEntryAvailabilityTests: XCTestCase {
     func testInstalledAppIsCheckedAgainAfterRemoval() {
         var installed = true
         let probe = ShareEntryProbe(isAppInstalled: { _ in installed })
-        XCTAssertNil(probe.installationFailure(for: .obsidian))
+        XCTAssertNil(probe.installationFailure(for: .codex))
         installed = false
-        XCTAssertNotNil(probe.installationFailure(for: .obsidian))
+        XCTAssertNotNil(probe.installationFailure(for: .codex))
     }
 
     @MainActor

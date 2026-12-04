@@ -1,24 +1,29 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// Turns one verified WeChat archive into a self-contained Markdown note.
-public enum ObsidianNote {
+/// Turns one verified WeChat archive into a self-contained, standard Markdown
+/// document designed for local knowledge bases and AI CLI agents (Codex,
+/// Claude Code, agy).
+public enum MarkdownNote {
     public enum MergeOutcome: Equatable, Sendable {
         case notApplicable
         case nothingNew
         case merged(String)
     }
 
-    /// A readable note title for Obsidian. The name captured from WeChat's title
-    /// bar wins, matching the 群名 shown in 记录; transcript participants are
-    /// only a fallback when OCR found nothing.
+    public static let attachmentsDirectoryName = "attachments"
+    public static let archivesDirectoryName = "archives"
+
+    /// A clean chat title and folder name. The chat name captured from WeChat's
+    /// title bar wins; transcript participants are used as a fallback when OCR
+    /// or accessibility found nothing.
     public static func title(
         chatName: String?,
         transcript: WeChatNativeArchive.Transcript?,
         archiveName: String
     ) -> String {
         if let chatName = usable(chatName) {
-            return chatName.hasSuffix("的聊天") ? chatName : "\(chatName)的聊天"
+            return chatName
         }
         let participants = orderedParticipants(in: transcript)
         switch participants.count {
@@ -42,32 +47,31 @@ public enum ObsidianNote {
         transcript: WeChatNativeArchive.Transcript?,
         archiveName: String,
         attachments: [String: String] = [:],
+        archiveIsStandaloneFile: Bool = false,
         timeZone: TimeZone = .current
     ) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        let formatter = makeFormatter(timeZone: timeZone)
+        let archiveFolder = archiveIsStandaloneFile ? attachmentsDirectoryName : archivesDirectoryName
 
         var yaml: [String] = [
             "---",
             "title: \(quoted(title))",
             "source: WeChat",
         ]
-        if let chatName, !chatName.isEmpty { yaml.append("chat: \(quoted(chatName))") }
-        if let sceneName, !sceneName.isEmpty { yaml.append("scene: \(quoted(sceneName))") }
+        if let chatName = usable(chatName) { yaml.append("chat: \(quoted(chatName))") }
+        if let sceneName = usable(sceneName) { yaml.append("scene: \(quoted(sceneName))") }
         yaml.append("exported: \(formatter.string(from: createdAt))")
         if let count = transcript?.records?.count { yaml.append("messages: \(count)") }
-        yaml.append("archive: \(quoted("附件/\(archiveName)"))")
+        yaml.append("archive: \(quoted("\(archiveFolder)/\(archiveName)"))")
         yaml.append("---")
 
         var lines = yaml
         lines.append("")
         lines.append("# \(title)")
         lines.append("")
-        lines.append("> 来源：微信 · 原始归档：[[附件/\(archiveName)]]")
+        lines.append("> 来源：微信 · 原始归档：\(markdownLink(archiveName, folder: archiveFolder, preferImageEmbed: false))")
 
+        var emittedAttachments = Set<String>()
         if let transcript {
             lines.append("")
             lines.append("## 聊天记录")
@@ -78,6 +82,7 @@ public enum ObsidianNote {
                     lines.append("")
                     lines.append(record.text)
                     for attachment in referencedAttachments(in: record.text, available: attachments) {
+                        emittedAttachments.insert(attachment)
                         lines.append("")
                         lines.append(attachmentLink(attachment))
                     }
@@ -86,10 +91,26 @@ public enum ObsidianNote {
                 lines.append("")
                 lines.append(transcript.body)
             }
+        } else if archiveIsStandaloneFile {
+            lines.append("")
+            lines.append("## 附件")
+            lines.append("")
+            lines.append(attachmentLink(archiveName))
         } else {
             lines.append("")
-            lines.append("未能从原始归档中解析聊天文本。原始 ZIP 已保留，可在附件中打开。")
+            lines.append("未能从原始归档中解析聊天文本。原始 ZIP 已保留在 `\(archivesDirectoryName)/` 目录中。")
         }
+
+        let remaining = unreferencedAttachments(available: attachments, emitted: emittedAttachments)
+        if !remaining.isEmpty {
+            lines.append("")
+            lines.append("## 其他附件")
+            for attachment in remaining {
+                lines.append("")
+                lines.append(attachmentLink(attachment))
+            }
+        }
+
         lines.append("")
         return lines.joined(separator: "\n")
     }
@@ -118,11 +139,7 @@ public enum ObsidianNote {
             .components(separatedBy: "\n")
         guard frontMatter.contains("source: WeChat") else { return .notApplicable }
 
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        let formatter = makeFormatter(timeZone: timeZone)
         guard let regex = try? NSRegularExpression(
             pattern: #"(?m)^\*\*(.+?)\*\* · (\d{4}-\d{2}-\d{2} \d{2}:\d{2})$"#
         ) else { return .notApplicable }
@@ -161,23 +178,44 @@ public enum ObsidianNote {
         }
         upsert("exported", "exported: \(formatter.string(from: mergedAt))")
         upsert("messages", "messages: \(matches.count + fresh.count)")
-        if let chatName, !chatName.isEmpty, !frontMatter.contains(where: { $0.hasPrefix("chat:") }) {
+        if let chatName = usable(chatName), !frontMatter.contains(where: { $0.hasPrefix("chat:") }) {
             frontMatter.append("chat: \(quoted(chatName))")
         }
-        if let sceneName, !sceneName.isEmpty, !frontMatter.contains(where: { $0.hasPrefix("scene:") }) {
+        if let sceneName = usable(sceneName), !frontMatter.contains(where: { $0.hasPrefix("scene:") }) {
             frontMatter.append("scene: \(quoted(sceneName))")
         }
 
         var result = "---\n" + frontMatter.joined(separator: "\n") + "\n---\n"
         result += markdown[closing.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: "\n"))
-        result += "\n\n> 追加归档：\(attachmentLink(archiveName))（\(formatter.string(from: mergedAt))）\n"
+        let archiveLink = markdownLink(archiveName, folder: archivesDirectoryName, preferImageEmbed: false)
+        result += "\n\n> 追加归档：\(archiveLink)（\(formatter.string(from: mergedAt))）\n"
+
+        var emittedAttachments = Set<String>()
         for record in fresh {
             result += "\n**\(record.sender)** · \(formatter.string(from: record.date))\n\n\(record.text)\n"
             for attachment in referencedAttachments(in: record.text, available: attachments) {
+                emittedAttachments.insert(attachment)
+                result += "\n\(attachmentLink(attachment))\n"
+            }
+        }
+
+        let remaining = unreferencedAttachments(available: attachments, emitted: emittedAttachments)
+        if !remaining.isEmpty {
+            result += "\n### 追加附件\n"
+            for attachment in remaining {
                 result += "\n\(attachmentLink(attachment))\n"
             }
         }
         return .merged(result)
+    }
+
+    private static func makeFormatter(timeZone: TimeZone) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return formatter
     }
 
     private static func messageKey(sender: String, stamp: String, body: String) -> String {
@@ -185,14 +223,22 @@ public enum ObsidianNote {
             .replacingOccurrences(of: "\r\n", with: "\n")
             .components(separatedBy: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter {
-                !$0.isEmpty
-                    && !$0.hasPrefix("[[")
-                    && !$0.hasPrefix("![[")
-                    && !$0.hasPrefix("> 追加归档：")
+            .filter { line in
+                !line.isEmpty
+                    && !line.hasPrefix("[[")
+                    && !line.hasPrefix("![[")
+                    && !line.hasPrefix("> 追加归档：")
+                    && !line.hasPrefix("## 其他附件")
+                    && !line.hasPrefix("### 追加附件")
+                    && !isAttachmentLinkLine(line)
             }
             .joined(separator: "\n")
         return "\(sender.trimmingCharacters(in: .whitespacesAndNewlines))\n\(stamp)\n\(content)"
+    }
+
+    private static func isAttachmentLinkLine(_ line: String) -> Bool {
+        let prefix = line.hasPrefix("![") || line.hasPrefix("[")
+        return prefix && line.contains("](\(attachmentsDirectoryName)/") && line.hasSuffix(")")
     }
 
     private static func referencedAttachments(
@@ -211,20 +257,69 @@ public enum ObsidianNote {
         return result
     }
 
-    private static func attachmentLink(_ name: String) -> String {
-        let path = "附件/\(name)"
+    private static func unreferencedAttachments(
+        available: [String: String],
+        emitted: Set<String>
+    ) -> [String] {
+        var seen = emitted
+        return available.keys.sorted().compactMap { key in
+            guard let saved = available[key], seen.insert(saved).inserted else { return nil }
+            return saved
+        }
+    }
+
+    public static func attachmentLink(_ name: String) -> String {
+        markdownLink(name, folder: attachmentsDirectoryName, preferImageEmbed: true)
+    }
+
+    private static func markdownLink(
+        _ name: String,
+        folder: String,
+        preferImageEmbed: Bool
+    ) -> String {
+        let label = name
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "[", with: "\\[")
             .replacingOccurrences(of: "]", with: "\\]")
-            .replacingOccurrences(of: "#", with: "\\#")
-            .replacingOccurrences(of: "^", with: "\\^")
-            .replacingOccurrences(of: "|", with: "\\|")
-        guard let type = UTType(filenameExtension: (name as NSString).pathExtension),
-              type.conforms(to: .image) || type.conforms(to: .movie) ||
-              type.conforms(to: .audio) || type.conforms(to: .pdf) else {
-            return "[[\(path)]]"
+        let encodedName = encodePathComponent(name)
+        let target = "\(folder)/\(encodedName)"
+        if preferImageEmbed, isImageFilename(name) {
+            return "![\(label)](\(target))"
         }
-        return "![[\(path)]]"
+        return "[\(label)](\(target))"
+    }
+
+    private static let imageExtensions: Set<String> = [
+        "png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff", "svg", "avif",
+    ]
+
+    private static func isImageFilename(_ name: String) -> Bool {
+        let ext = (name as NSString).pathExtension.lowercased()
+        if imageExtensions.contains(ext) { return true }
+        return UTType(filenameExtension: ext)?.conforms(to: .image) == true
+    }
+
+    /// Percent-encodes characters that break Markdown link destinations while
+    /// keeping human-readable UTF-8 characters (including CJK) intact.
+    private static func encodePathComponent(_ name: String) -> String {
+        var encoded = ""
+        encoded.reserveCapacity(name.utf8.count)
+        for scalar in name.unicodeScalars {
+            switch scalar {
+            case " ": encoded += "%20"
+            case "%": encoded += "%25"
+            case "(": encoded += "%28"
+            case ")": encoded += "%29"
+            case "#": encoded += "%23"
+            case "?": encoded += "%3F"
+            case "[": encoded += "%5B"
+            case "]": encoded += "%5D"
+            case "<": encoded += "%3C"
+            case ">": encoded += "%3E"
+            default: encoded.unicodeScalars.append(scalar)
+            }
+        }
+        return encoded
     }
 
     private static func quoted(_ value: String) -> String {
@@ -250,3 +345,6 @@ public enum ObsidianNote {
         return value
     }
 }
+
+/// Backwards-compatible alias kept for any existing callers.
+public typealias ObsidianNote = MarkdownNote

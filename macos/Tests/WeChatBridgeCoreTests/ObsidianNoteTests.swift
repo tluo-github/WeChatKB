@@ -3,7 +3,7 @@ import XCTest
 @testable import WeChatBridgeCore
 
 final class ObsidianNoteTests: XCTestCase {
-    func testRendersFrontmatterAndTranscriptLinks() throws {
+    func testRendersFrontmatterAndStandardMarkdownLinks() throws {
         let body = """
         ·甲
         2026年9月20日 09:10
@@ -19,15 +19,15 @@ final class ObsidianNoteTests: XCTestCase {
             records: try WeChatTranscriptRecord.parse(body, timeZone: TimeZone(secondsFromGMT: 0)!)
         )
         XCTAssertEqual(
-            ObsidianNote.title(
+            MarkdownNote.title(
                 chatName: "项目群 (8)",
                 transcript: transcript,
                 archiveName: "Zip归档.zip"
             ),
-            "项目群 (8)的聊天"
+            "项目群 (8)"
         )
-        let note = ObsidianNote.render(
-            title: "项目群 (8)的聊天",
+        let note = MarkdownNote.render(
+            title: "项目群 (8)",
             chatName: "项目群 (8)",
             sceneName: "项目周会",
             createdAt: Date(timeIntervalSince1970: 0),
@@ -36,16 +36,17 @@ final class ObsidianNoteTests: XCTestCase {
             timeZone: TimeZone(secondsFromGMT: 0)!
         )
 
-        XCTAssertTrue(note.contains("title: \"项目群 (8)的聊天\""))
+        XCTAssertTrue(note.contains("title: \"项目群 (8)\""))
         XCTAssertTrue(note.contains("chat: \"项目群 (8)\""))
         XCTAssertTrue(note.contains("scene: \"项目周会\""))
-        XCTAssertTrue(note.contains("archive: \"附件/项目群.zip\""))
-        XCTAssertTrue(note.contains("[[附件/项目群.zip]]"))
+        XCTAssertTrue(note.contains("archive: \"archives/项目群.zip\""))
+        XCTAssertTrue(note.contains("[项目群.zip](archives/项目群.zip)"))
+        XCTAssertFalse(note.contains("[["))
         XCTAssertTrue(note.contains("**甲**"))
         XCTAssertTrue(note.contains("第一条"))
     }
 
-    func testEmbedsAttachmentAtItsMessage() throws {
+    func testEmbedsImageAttachmentWithStandardMarkdownSyntax() throws {
         let body = """
         ·甲
         2026年9月20日 09:10
@@ -56,8 +57,8 @@ final class ObsidianNoteTests: XCTestCase {
             body: body,
             records: try WeChatTranscriptRecord.parse(body, timeZone: TimeZone(secondsFromGMT: 0)!)
         )
-        let note = ObsidianNote.render(
-            title: "项目群的聊天",
+        let note = MarkdownNote.render(
+            title: "项目群",
             chatName: "项目群",
             sceneName: nil,
             createdAt: Date(timeIntervalSince1970: 0),
@@ -70,11 +71,11 @@ final class ObsidianNoteTests: XCTestCase {
         XCTAssertTrue(note.contains("""
         [图片] 微信图片_202609202355_1.jpg
 
-        ![[附件/微信图片_202609202355_1.jpg]]
+        ![微信图片_202609202355_1.jpg](attachments/微信图片_202609202355_1.jpg)
         """))
     }
 
-    func testLongerAttachmentNameWinsWithoutAlsoMatchingASubstring() throws {
+    func testLongerAttachmentNameWinsAndUnreferencedAttachmentsAreListed() throws {
         let body = """
         ·甲
         2026年9月20日 09:10
@@ -85,8 +86,8 @@ final class ObsidianNoteTests: XCTestCase {
             body: body,
             records: try WeChatTranscriptRecord.parse(body, timeZone: TimeZone(secondsFromGMT: 0)!)
         )
-        let note = ObsidianNote.render(
-            title: "项目群的聊天",
+        let note = MarkdownNote.render(
+            title: "项目群",
             chatName: "项目群",
             sceneName: nil,
             createdAt: Date(timeIntervalSince1970: 0),
@@ -99,8 +100,13 @@ final class ObsidianNoteTests: XCTestCase {
             timeZone: TimeZone(secondsFromGMT: 0)!
         )
 
-        XCTAssertTrue(note.contains("![[附件/微信图片_202609202355_11.jpg]]"))
-        XCTAssertFalse(note.contains("![[附件/微信图片_202609202355_1.jpg]]"))
+        XCTAssertTrue(note.contains("""
+        [图片] 微信图片_202609202355_11.jpg
+
+        ![微信图片_202609202355_11.jpg](attachments/微信图片_202609202355_11.jpg)
+        """))
+        XCTAssertTrue(note.contains("## 其他附件"))
+        XCTAssertTrue(note.contains("![微信图片_202609202355_1.jpg](attachments/微信图片_202609202355_1.jpg)"))
     }
 
     func testOCRTitleWinsOverTranscriptParticipants() {
@@ -115,21 +121,21 @@ final class ObsidianNoteTests: XCTestCase {
             records: try! WeChatTranscriptRecord.parse(body, timeZone: TimeZone(secondsFromGMT: 0)!)
         )
         XCTAssertEqual(
-            ObsidianNote.title(
+            MarkdownNote.title(
                 chatName: "AI先行者联盟",
                 transcript: transcript,
                 archiveName: "微信聊天记录.zip"
             ),
-            "AI先行者联盟的聊天"
+            "AI先行者联盟"
         )
     }
 
     func testQuotesYamlSpecialCharacters() {
         XCTAssertEqual(
-            ObsidianNote.title(chatName: nil, transcript: nil, archiveName: "Zip归档.zip"),
+            MarkdownNote.title(chatName: nil, transcript: nil, archiveName: "Zip归档.zip"),
             "Zip归档"
         )
-        let note = ObsidianNote.render(
+        let note = MarkdownNote.render(
             title: "a \"quoted\" title",
             chatName: nil,
             sceneName: nil,
@@ -153,8 +159,8 @@ final class ObsidianNoteTests: XCTestCase {
         let first = try transcript("·甲\n2026年9月20日 09:10\n在吗\n")
         let second = try transcript("·甲\n2026年9月20日 09:10\n在吗\n\n·甲\n2026年9月20日 09:10\n看到了吗\n")
         let third = try transcript("·甲\n2026年9月20日 09:10\n在吗\n\n·甲\n2026年9月20日 09:10\n看到了吗\n\n·乙\n2026年9月20日 09:11\n看到了\n")
-        let original = ObsidianNote.render(
-            title: "群的聊天",
+        let original = MarkdownNote.render(
+            title: "群",
             chatName: nil,
             sceneName: nil,
             createdAt: Date(timeIntervalSince1970: 0),
@@ -163,7 +169,7 @@ final class ObsidianNoteTests: XCTestCase {
             timeZone: zone
         )
 
-        guard case .merged(let twice) = ObsidianNote.merge(
+        guard case .merged(let twice) = MarkdownNote.merge(
             existingMarkdown: original,
             transcript: second,
             archiveName: "b.zip",
@@ -171,7 +177,7 @@ final class ObsidianNoteTests: XCTestCase {
             sceneName: "项目周会",
             mergedAt: Date(timeIntervalSince1970: 60),
             timeZone: zone
-        ), case .merged(let thrice) = ObsidianNote.merge(
+        ), case .merged(let thrice) = MarkdownNote.merge(
             existingMarkdown: twice,
             transcript: third,
             archiveName: "c.zip",
@@ -183,11 +189,11 @@ final class ObsidianNoteTests: XCTestCase {
 
         XCTAssertEqual(thrice.components(separatedBy: "在吗").count - 1, 1)
         XCTAssertEqual(thrice.components(separatedBy: "看到了吗").count - 1, 1)
-        XCTAssertTrue(thrice.contains("\n---\n# 群的聊天"))
+        XCTAssertTrue(thrice.contains("\n---\n# 群"))
         XCTAssertTrue(thrice.contains("messages: 3"))
         XCTAssertTrue(thrice.contains("chat: \"群\""))
         XCTAssertTrue(thrice.contains("scene: \"项目周会\""))
-        XCTAssertTrue(thrice.contains("[[附件/c.zip]]"))
+        XCTAssertTrue(thrice.contains("[c.zip](archives/c.zip)"))
     }
 
     func testMergeLeavesUnrelatedAndUnchangedNotesAlone() throws {
@@ -198,8 +204,8 @@ final class ObsidianNoteTests: XCTestCase {
             body: body,
             records: try WeChatTranscriptRecord.parse(body, timeZone: zone)
         )
-        let generated = ObsidianNote.render(
-            title: "群的聊天",
+        let generated = MarkdownNote.render(
+            title: "群",
             chatName: "群",
             sceneName: nil,
             createdAt: Date(timeIntervalSince1970: 0),
@@ -209,7 +215,7 @@ final class ObsidianNoteTests: XCTestCase {
         )
 
         XCTAssertEqual(
-            ObsidianNote.merge(
+            MarkdownNote.merge(
                 existingMarkdown: generated,
                 transcript: transcript,
                 archiveName: "b.zip",
@@ -221,8 +227,8 @@ final class ObsidianNoteTests: XCTestCase {
             .nothingNew
         )
         XCTAssertEqual(
-            ObsidianNote.merge(
-                existingMarkdown: "---\ntitle: \"群的聊天\"\n---\n# 用户笔记\n",
+            MarkdownNote.merge(
+                existingMarkdown: "---\ntitle: \"群\"\n---\n# 用户笔记\n",
                 transcript: transcript,
                 archiveName: "b.zip",
                 chatName: "群",

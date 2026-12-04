@@ -29,11 +29,6 @@
 "移到废纸篓" = "Move to Trash";
 "复制到剪贴板" = "Copy to Clipboard";
 "发给 %@" = "Send to %@";
-"发给豆包" = "Send to Doubao";
-"发给 WeSight" = "Send to WeSight";
-"发给 DeepSeek Harness" = "Send to DeepSeek Harness";
-"沉淀到 Obsidian" = "Save to Obsidian";
-"沉淀到文件夹" = "Save to Folder";
 "添加应用…" = "Add an App…";
 
 /* Forward targets */
@@ -43,18 +38,10 @@
 "还没有添加自定义应用。" = "No custom apps added yet.";
 "已取消" = "Cancelled";
 "这条转发没有指定目标 App。" = "This forward has no target app.";
-"Codex" = "Codex";
-"Claude" = "Claude";
-"豆包" = "Doubao";
-"WeSight" = "WeSight";
-"Obsidian" = "Obsidian";
-"文件夹" = "the folder";
 "剪贴板" = "the clipboard";
 
 /* Knowledge deliveries — land quietly, so their success gets said */
-"已保存到 %@" = "Saved to %@";
 "在访达中显示" = "Reveal in Finder";
-"打开笔记" = "Open Note";
 
 /* Share extension — no interface; only a failure still speaks */
 "系统没有返回文件。" = "The system returned no file.";
@@ -114,27 +101,16 @@
 "在 Dock 中显示" = "Show in Dock";
 "从 Dock 快速打开微信流设置。" = "Open WeChatBridge settings quickly from the Dock.";
 "软件与帮助" = "Software & Help";
-"每天检查一次安全更新。" = "Checks once a day for security updates.";
 "重新运行设置向导" = "Run the setup guide again";
 
 /* Settings window · Entries */
 "选择要出现在微信「转发到其他应用」里的操作。" = "Choose the actions that appear in WeChat’s Forward to Another App menu.";
-"已安装" = "Installed";
-"未选择知识库" = "No vault selected";
 "未添加应用" = "No apps added";
 "%d 个应用" = "%d apps";
 "只复制，不自动粘贴" = "Copies only; does not paste automatically";
 "管理…" = "Manage…";
 "入口没有出现在微信菜单里？" = "Entry missing from WeChat’s menu?";
-"激活 ChatGPT 并直接粘贴到输入框。" = "Brings ChatGPT forward and pastes straight into its input.";
-"激活 Claude 并直接粘贴到输入框。" = "Brings Claude forward and pastes straight into its input.";
-"激活豆包并直接粘贴到输入框。" = "Brings Doubao forward and pastes straight into its input.";
-"激活 WeSight 并直接粘贴到输入框。" = "Brings WeSight forward and pastes straight into its input.";
-"激活 DeepSeek Harness 并直接粘贴到输入框。" = "Brings DeepSeek Harness forward and pastes straight into its input.";
-"把聊天记录转成 Markdown，写入选定的 Obsidian 知识库。" = "Turns the chat archive into Markdown and writes it into the selected Obsidian vault.";
-"把聊天记录转成 Markdown 和附件，写入选定的文件夹。" = "Turns the chat into Markdown and attachments in the folder you choose.";
 "只放进剪贴板，去哪儿按 ⌘V 由你决定。" = "Puts them on the clipboard and leaves the ⌘V to you.";
-"转发时从你自己的清单里挑一个 App，激活它并粘贴。" = "Pick an app from your own list when you forward; WeChatBridge brings it forward and pastes.";
 "未注册" = "Not registered";
 "WeChatBridge 需要安装在「应用程序」文件夹里，系统才会登记这些入口。" = "macOS only registers these entries once WeChatBridge lives in your Applications folder.";
 "打开系统设置" = "Open System Settings";
@@ -148,16 +124,9 @@
 "手动从访达中选择…" = "Choose in Finder…";
 "只粘贴文件路径" = "Paste path only";
 "给终端类应用用：粘贴的是带引号的文件路径，跟把文件拖进终端一样。" = "For terminal-style apps: pastes the quoted file path, exactly as dropping the file on a terminal would.";
-"Obsidian 沉淀" = "Obsidian";
-"文件夹沉淀" = "Folder";
-"知识库文件夹" = "Vault folder";
-"目标文件夹" = "Destination folder";
-"尚未选择" = "Not selected yet";
 "选择文件夹…" = "Choose Folder…";
-"选择知识库" = "Choose Vault";
 "选择目标文件夹" = "Choose Destination Folder";
 "子文件夹" = "Subfolder";
-"聊天 Markdown 与原始 ZIP 会写入这个目录。" = "Chat Markdown and the original ZIP are written under this folder.";
 
 /* Settings window · Permissions */
 "系统权限" = "System permissions";
@@ -194,13 +163,7 @@
 /* Settings window · About */
 "版本 %@ (%@)" = "Version %@ (%@)";
 "WeChatBridge 做什么" = "What WeChatBridge does";
-"在微信的转发菜单里，直接把聊天记录送到你要用的地方。" = "Send chat history straight from WeChat's forward menu to wherever you need it.";
 "让微信的内容，流向你需要的地方。" = "Send WeChat content wherever you need it.";
-"项目与支持" = "Project and support";
-"在 GitHub 上查看项目，访问官网，或向我们提交建议与问题。" = "View the project on GitHub, visit the website, or send us suggestions and issues.";
-"访问项目" = "Visit project";
-"访问官网" = "Visit website";
-"提交反馈" = "Send feedback";
 
 /* First-run guide */
 "完成" = "Done";
@@ -225,26 +188,8 @@
 "微信导出的文件为空或无法完整读取，文件已保留。" = "The WeChat export is empty or could not be read completely. The files were kept.";
 
 /* Software updates — About pane and status menu */
-"检查更新…" = "Check for Updates…";
-"软件更新" = "Software Update";
-"自动检查并安装新版本。" = "Checks for and installs new versions automatically.";
-"从蓝奏云分享页检查新版本。" = "Checks the Lanzou share folder for new builds.";
-"尚未检查更新。" = "No update check has run yet.";
-"正在检查更新…" = "Checking for updates…";
-"已是最新版本 %@ (%@)。" = "%@ (%@) is up to date.";
-"发现新版本 %@ (%@)，大小 %@。" = "New version %@ (%@) is available — %@.";
-"检查更新失败：%@" = "Update check failed: %@";
-"前往下载" = "Download";
-"网盘密码：%@" = "Share password: %@";
-"下载新版本 %@…" = "Download %@…";
-"蓝奏云返回 HTTP %d" = "Lanzou returned HTTP %d";
-"无法解析蓝奏云分享页" = "Could not parse the Lanzou share page";
-"蓝奏云拒绝了文件列表请求" = "The Lanzou share rejected the listing request";
-"蓝奏云：%@" = "Lanzou: %@";
-"分享文件夹里没有可识别的安装包" = "No installer found in the share folder";
 
 /* Software updates — General pane */
-"自动检查更新" = "Check for updates automatically";
 "当前版本" = "Current version";
 "保存未完成，部分文件可能已留在目标文件夹：%@" = "Save incomplete. Some files may remain in the destination folder: %@";
 "待保存的文件无法读取，请重新导出。" = "The files could not be read. Please export again.";
@@ -298,7 +243,6 @@
 "已复制为我的场景。" = "Duplicated as My Scene.";
 "已导入 %d 个场景。" = "Imported %d scenes.";
 "没有找到可导入的场景包。" = "No importable scene package was found.";
-"设置知识库" = "Set Up Vault";
 "覆盖" = "Replace";
 "取消" = "Cancel";
 "已安装的场景版本更新，未导入较旧版本。" = "The installed scene is newer, so the older package was not imported.";
@@ -329,11 +273,6 @@
 "缺技能包" = "Package missing";
 "技能包尚未随当前构建提供；场景仍可转发，提示词会要求 Agent 在不可用时说明未完成部分。" = "The skill package is not included in this build yet. Scenes can still be forwarded, and the prompt asks the Agent to explain anything it could not complete without the skill.";
 "没有找到内置技能清单。" = "The built-in skill catalog could not be found.";
-"千问办公" = "QwenWork";
-"发给千问办公" = "Send to QwenWork";
-"发给 WorkBuddy" = "Send to WorkBuddy";
-"激活千问办公并直接粘贴到输入框。" = "Activates QwenWork and pastes directly into the input field.";
-"激活 WorkBuddy 并直接粘贴到输入框。" = "Activates WorkBuddy and pastes directly into the input field.";
 "公众号文章提取" = "WeChat Article Extraction";
 "从聊天记录中找出公众号文章，提取正文并整理成 Markdown。" = "Find WeChat Official Account articles in a chat, extract their text, and organize them as Markdown.";
 "按文章逐篇输出 Markdown：标题、公众号、发布时间、核心摘要、正文、图片、原文链接。无法访问的文章明确标记。" = "Output one Markdown section per article with title, account, publish time, summary, body, images, and original URL. Clearly mark articles that cannot be accessed.";
@@ -342,7 +281,6 @@
 "读取聊天里的视频链接或文件，提炼逐字稿、摘要和关键时间点。" = "Read video links or files in a chat and extract a transcript, summary, and key timestamps.";
 "输出来源、时长、逐字稿或摘要、关键结论、关键时间点和无法读取的部分。" = "Output the source, duration, transcript or summary, key conclusions, key timestamps, and any parts that could not be read.";
 "适合经常分享视频链接或视频文件的群聊。" = "For groups that frequently share video links or files.";
-"还没有选择 Obsidian 知识库文件夹。" = "Choose an Obsidian vault folder first.";
 "微信导出的文件无法读取，原始文件已保留。" = "The WeChat export could not be read; the original file was kept.";
 "技能清单版本不受支持。" = "This skill catalog version is not supported.";
 "技能清单内容无效。" = "The skill catalog is invalid.";
@@ -365,14 +303,7 @@
 "许可证与第三方声明" = "Licenses and third-party notices";
 "本应用许可" = "Application license";
 "第三方声明" = "Third-party notices";
-"Sparkle 许可" = "Sparkle license";
 "当前构建未包含许可证文件。" = "This build does not include the license files.";
-"没有找到豆包的“上传文件或图片”入口。" = "Doubao's Upload File or Image item was not found.";
-"豆包没有打开文件选择窗口。" = "Doubao did not open a file picker.";
-"无法解包“%@”。" = "Could not expand \"%@\".";
-"压缩包“%@”里没有豆包可读取的文件。" = "\"%@\" contains no files that Doubao can read.";
-"豆包没有接住文件“%@”。" = "Doubao did not accept the file \"%@\".";
-"请直接读取并解压以下本机文件，使用其中的内容完成场景要求。" = "Read and extract the following local files directly, then use their contents to complete the scene requirements.";
 "客户复盘" = "Customer review";
 "项目周会" = "Project sync";
 "日常摘要" = "Daily summary";
@@ -476,26 +407,18 @@
 "交付到" = "Deliver to";
 "交付被中断，原始文件已保留。请确认目标附件后再重试。" = "Delivery was interrupted. Original files are safe. Check the target attachments before retrying.";
 "保存" = "Save";
-"保存 %d 个文件" = "Save %d files";
 "保存为待发送" = "Save as draft";
-"保存到 Obsidian" = "Save to Obsidian";
-"保存到文件夹" = "Save to folder";
 "修改名称" = "Rename";
 "分批收集" = "Batch collection";
 "分批收集 · %@" = "Batch collection · %@";
 "分批收集到微信流" = "Collect in WeChatBridge";
 "复制 %d 个文件" = "Copy %d files";
 "复制关键词" = "Copy search text";
-"复制文件" = "Copy files";
-"多次分享，收齐后一起发送" = "Share multiple batches, then deliver them together";
 "完成并发送" = "Finish and deliver";
 "将 %d 批原始文件移到废纸篓，可从废纸篓恢复。" = "Move %d batches of original files to Trash. You can restore them from Trash.";
 "将这组收集移到废纸篓？" = "Move this collection to Trash?";
 "已交付" = "Delivered";
-"已保存到 Obsidian" = "Saved to Obsidian";
-"已保存到文件夹" = "Saved to folder";
 "已复制文件" = "Files copied";
-"已执行粘贴，请在 %@ 确认附件后发送。" = "Paste performed. Check the attachments in %@ before sending.";
 "已识别约 %d 条 · %d 批条数未知" = "About %d messages recognized · %d batches with unknown counts";
 "开始新的收集" = "Start new collection";
 "待发送" = "Draft";
@@ -504,8 +427,6 @@
 "收集中" = "Collecting";
 "收集名称" = "Collection name";
 "收集记录无法读取，原始文件已保留。" = "Collection records could not be read. Original files are safe.";
-"文件夹" = "Folder";
-"文字、图片和视频保留在原始 ZIP 中。" = "Text, images and videos remain in the original ZIP files.";
 "未能读取位置参考，原始文件已保存。" = "Position references could not be read. Original files are saved.";
 "条数暂不可用" = "Message count unavailable";
 "正在交付，请稍后操作。" = "Delivery is in progress. Please wait.";
@@ -525,7 +446,6 @@
 "这一批未收到，前 %d 批已保存：%@" = "This batch was not received; the previous %d batches are safe: %@";
 "这组收集没有文件。" = "This collection has no files.";
 "部分收集文件已不存在，请查看批次。" = "Some collection files are missing. Check the batches.";
-"附加到 %@" = "Attach to %@";
 "隐藏浮条，保留收集" = "Hide the panel and keep the collection";
 "收起首尾" = "Hide boundaries";
 "查看首尾" = "View boundaries";
@@ -549,124 +469,101 @@
 
 "请先安装 %@，再开启此入口。" = "Install %@ before enabling this entry.";
 "请先添加至少一个已安装的应用，再开启自定义入口。" = "Add at least one installed application before enabling the custom entry.";
-"受保护技能「%@」不能随 App 附带技能包。" = "Protected skill “%@” must not ship a package inside the app.";
-"按量计费技能「%@」缺少有效的计费规则。" = "Metered skill “%@” has no valid billing rule.";
-"会员技能" = "Members";
-"按量计费" = "Metered";
-"按量计费 · 每%@ %d 点" = "Metered · per %@: %d pts";
-"次" = "call";
-"分钟" = "minute";
-"篇" = "article";
-"张" = "image";
-"千字" = "1K chars";
-
-"账号与积分" = "Account & points";
 
 
-"服务地址（HTTPS）" = "Service URL (HTTPS)";
 
-"用户名" = "Username";
 
-"密码" = "Password";
 
-"登录" = "Sign in";
 
-"刷新" = "Refresh";
 
-"退出登录" = "Sign out";
 
-"积分余额" = "Points balance";
 
-"预留积分" = "Reserved points";
 
-"可用积分" = "Available points";
 
-"云端技能" = "Cloud skills";
 
-"积分" = "points";
 
-"买断" = "Buy once";
 
-"准备模拟执行" = "Prepare simulated run";
 
-"待授权请求" = "Authorization requests";
 
-"批准消耗" = "Approve spending";
 
-"拒绝" = "Reject";
 
-"执行记录" = "Executions";
 
-"查看结果" = "View result";
 
-"积分流水" = "Points history";
 
-"确认积分购买" = "Confirm points purchase";
 
-"确认积分授权" = "Confirm points authorization";
 
-"这是云端技能：微信流技能库只保存引导，正文会传给目标 Agent；其保存方式取决于目标应用。" = "This cloud skill keeps only a guide in the library. Instructions reach the target agent, whose storage behavior depends on that app.";
 
-"已购" = "Purchased";
 
-"授权 CLI 预算" = "Authorize CLI budget";
 
-"消费授权" = "Spending grants";
 
-"撤销授权" = "Revoke grant";
 
-"允许当前 CLI 在十分钟内最多执行三次，积分上限为当前单价的三倍。" = "Allow this CLI at most three executions within ten minutes, up to three times the current points price.";
 
-"演示技能不调用真实模型，购买和执行会消耗测试积分。" = "Demo skills do not call real models. Purchases and executions consume test points.";
 
-"登录已过期，请重新登录。" = "Your session expired. Please sign in again.";
 
-"用户名或密码不正确。" = "Incorrect username or password.";
 
-"可用积分不足，请先检查余额与预留。" = "Insufficient available points. Check your balance and reservations.";
 
-"报价已变化或过期，请刷新后重新确认。" = "The quote changed or expired. Refresh and confirm again.";
 
-"当前账号尚未购买此技能内容。" = "This account has not purchased this skill content.";
 
-"输入在授权后发生变化，请重新发起。" = "The input changed after authorization. Start a new request.";
 
-"请使用可信的 HTTPS 服务地址。" = "Use a trusted HTTPS service URL.";
 
-"系统凭证访问失败，请检查签名或钥匙串授权。" = "Credential access failed. Check code signing and keychain authorization.";
 
-"继续执行" = "Resume execution";
 
-"免费" = "Free";
 
-"待执行" = "Queued";
 
-"执行中" = "Running";
 
-"失败" = "Failed";
 
-"待批准" = "Awaiting approval";
 
-"已批准" = "Approved";
 
-"已拒绝" = "Rejected";
 
-"已过期" = "Expired";
 
-"完整技能包已安装，脚本、资料与模板保留在技能库中。" = "The complete skill package is installed, including scripts, references and templates.";
 
-"安装完整包" = "Install Package";
 
-"流程积分上限" = "Workflow Point Limit";
 
-"每个接口成功独立扣分，后续失败不回退已成功费用。" = "Each successful API call is charged separately. Later failures do not reverse earlier charges.";
 
-"部分完成" = "Partially Completed";
 
-"待核实" = "Awaiting Reconciliation";
 
-"接口执行明细" = "API Step Details";
 
-"已扣积分" = "Charged Points";
 
-"恢复此接口" = "Resume This Step";
+
+
+/* Offline Markdown KB & CLI forwarding */
+"Markdown 知识库" = "Markdown Knowledge Base";
+"Markdown 知识库设置" = "Markdown Knowledge Base Settings";
+"先导出为 Markdown" = "Export as Markdown First";
+"发给 Claude Code" = "Send to Claude Code";
+"发给 Codex" = "Send to Codex";
+"发给 agy" = "Send to agy";
+"发送到 %@" = "Send to %@";
+"合并导出 Markdown 时，图片和附件原样保留并按聊天名归档。" = "Images and attachments are preserved intact and archived by chat name when exporting Markdown.";
+"在微信的转发菜单里，将聊天记录一键导出为标准 Markdown 知识库，或转发到 iTerm2 中的 Codex、Claude Code、agy 等 CLI 工具。" = "Export WeChat histories as standard Markdown knowledge-base files or send them to Codex, Claude Code, and agy in iTerm2 directly from WeChat's Share menu.";
+"复制原始文件" = "Copy Raw Files";
+"多次分享，收齐后一起导出或发送" = "Share in batches, then export or send together";
+"导出 Markdown" = "Export Markdown";
+"导出 Markdown 到其他文件夹…" = "Export Markdown to Another Folder…";
+"导出 Markdown 后激活 iTerm2/终端并粘贴路径，方便 Claude Code 读取。" = "Exports Markdown, activates iTerm2/Terminal, and pastes the path for Claude Code.";
+"导出 Markdown 后激活 iTerm2/终端并粘贴路径，方便 Codex 读取。" = "Exports Markdown, activates iTerm2/Terminal, and pastes the path for Codex.";
+"导出 Markdown 后激活 iTerm2/终端并粘贴路径，方便 agy 读取。" = "Exports Markdown, activates iTerm2/Terminal, and pastes the path for agy.";
+"导出 Markdown 失败，原始文件已保留。" = "Failed to export Markdown. Original files were kept.";
+"导出为 Markdown" = "Export as Markdown";
+"已合并导出 Markdown 到 %@" = "Merged and exported Markdown to %@";
+"已合并导出为 Markdown 知识库" = "Merged and exported to Markdown knowledge base";
+"已导出 Markdown 到 %@" = "Exported Markdown to %@";
+"已执行粘贴，请在 %@ 确认后发送。" = "Pasted. Confirm and submit in %@.";
+"当前使用：%@（优先 iTerm2，未安装时回退终端）" = "Active: %@ (prefers iTerm2, falls back to Terminal)";
+"把聊天记录转成标准 Markdown 与附件，按聊天名归档到知识库。" = "Converts chats into standard Markdown and attachments, archived by chat name.";
+"按聊天名归档为独立目录，含 Markdown、attachments 与 archives。" = "Archived into one folder per chat with Markdown, attachments, and archives.";
+"本地隐私保障" = "Local Privacy Guarantee";
+"目标终端" = "Target Terminal";
+"知识库目录" = "Knowledge Base Folder";
+"离线本地" = "Offline Local";
+"纯本地离线运行，不包含任何联网请求、云端账号或自动更新，聊天记录与附件只保存在本机。" = "Runs 100% offline locally with no network requests, cloud accounts, or auto-updaters. All chats and attachments stay on your Mac.";
+"纯本地离线运行，不联网、不上传任何聊天数据。" = "100% offline and local. No network requests or uploads.";
+"终端 CLI 转发设置" = "Terminal CLI Forwarding";
+"自动（优先 iTerm2）" = "Auto (Prefer iTerm2)";
+"超过 100 条分批收集，收齐后一次导出 Markdown 或发给 CLI。" = "Collect more than 100 messages in batches, then export Markdown or send to CLI at once.";
+"转发到 Codex / Claude Code / agy 前先转为标准 Markdown 并粘贴 .md 路径。" = "Convert to standard Markdown before forwarding to Codex / Claude Code / agy and paste the .md path.";
+"转发时从你自己的清单里挑一个 App 或终端，激活它并粘贴。" = "Pick an app or terminal from your list when forwarding to activate and paste.";
+"还没有选择 Markdown 知识库文件夹。" = "No Markdown knowledge base folder has been chosen.";
+"选择文件夹并导出 Markdown" = "Choose Folder & Export Markdown";
+"通过 %@ 粘贴 Markdown 路径" = "Pastes Markdown path via %@";
+"隐私模式" = "Privacy Mode";

@@ -1,1 +1,3 @@
-"CFBundleDisplayName" = "沉淀到文件夹";
+/* 系统分享菜单中显示的名称。 */
+"CFBundleDisplayName" = "导出 Markdown";
+"CFBundleName" = "微信流";

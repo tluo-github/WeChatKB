@@ -14,21 +14,14 @@ VERSION="${VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionStr
 BUILD_NUMBER="${BUILD_NUMBER:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$ROOT/Resources/Info.plist")}"
 TAG="${TAG:-v$VERSION}"
 ARCHS="${ARCHS:-arm64 x86_64}"
-NOTARIZE="${NOTARIZE:-1}"
-GENERATE_APPCAST="${GENERATE_APPCAST:-1}"
+NOTARIZE="${NOTARIZE:-0}"
 REQUIRE_TAG="${REQUIRE_TAG:-1}"
 REQUIRE_CLEAN="${REQUIRE_CLEAN:-1}"
-REPOSITORY_SLUG="${REPOSITORY_SLUG:-freestylefly/WeChatBridge}"
-PAGES_URL="${PAGES_URL:-https://freestylefly.github.io/WeChatBridge}"
-# The `notarytool store-credentials` profile to submit with. Apple issues
-# notarization credentials per Apple ID and team, not per app, so one stored
-# profile covers everything team DLKMC3ZRZQ signs. Keep a project-specific name
-# so the release prerequisite and the Keychain entry are easy to identify.
-NOTARY_PROFILE="${NOTARY_PROFILE:-WeChatBridge-Notary}"
+REPOSITORY_SLUG="${REPOSITORY_SLUG:-tluo-github/WeChatKB}"
+NOTARY_PROFILE="${NOTARY_PROFILE:-WeChatKB-Notary}"
 APP="$ROOT/dist/$APP_BUNDLE_NAME"
-APP_ZIP="$ROOT/dist/WeChatBridge-$VERSION.app.zip"
-DMG="$ROOT/dist/WeChatBridge-$VERSION.dmg"
-UPDATES_DIR="$ROOT/dist/updates"
+APP_ZIP="$ROOT/dist/WeChatKB-$VERSION.app.zip"
+DMG="$ROOT/dist/WeChatKB-$VERSION-macOS13-Universal.dmg"
 
 if [ "$REQUIRE_CLEAN" = "1" ] && [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
 	echo "release requires a clean Git working tree" >&2
@@ -120,39 +113,5 @@ fi
 
 (cd "$(dirname "$DMG")" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
 
-if [ "$GENERATE_APPCAST" = "1" ]; then
-	if [ "$NOTARIZE" != "1" ]; then
-		echo "refusing to generate a production appcast from an unstapled DMG" >&2
-		exit 1
-	fi
-	SPARKLE_TOOLS="$ROOT/.build/artifacts/sparkle/Sparkle/bin"
-	if [ ! -x "$SPARKLE_TOOLS/generate_appcast" ]; then
-		echo "missing Sparkle generate_appcast tool; run swift package resolve" >&2
-		exit 1
-	fi
-	rm -rf "$UPDATES_DIR"
-	mkdir -p "$UPDATES_DIR"
-	# The previous feed is the input, so the new appcast keeps every older
-	# item and only appends this release.
-	if [ -f "$REPO_ROOT/site/appcast.xml" ]; then
-		cp "$REPO_ROOT/site/appcast.xml" "$UPDATES_DIR/appcast.xml"
-	fi
-	cp "$DMG" "$UPDATES_DIR/"
-	# Release notes ride along under the archive's own name: generate_appcast
-	# signs them and links the copy GitHub Pages serves from site/.
-	if [ -f "$REPO_ROOT/site/WeChatBridge-$VERSION.md" ]; then
-		cp "$REPO_ROOT/site/WeChatBridge-$VERSION.md" "$UPDATES_DIR/"
-	fi
-	"$SPARKLE_TOOLS/generate_appcast" \
-		--download-url-prefix "https://github.com/$REPOSITORY_SLUG/releases/download/$TAG/" \
-		--release-notes-url-prefix "$PAGES_URL/" \
-		--link "https://github.com/$REPOSITORY_SLUG" \
-		"$UPDATES_DIR"
-fi
-
 echo "release artifact: $DMG"
 echo "checksum: $DMG.sha256"
-if [ -f "$UPDATES_DIR/appcast.xml" ]; then
-	echo "signed appcast: $UPDATES_DIR/appcast.xml — copy it to site/ and commit to publish"
-fi
-echo "homebrew cask: run Scripts/update-tap.sh once the GitHub Release exists"

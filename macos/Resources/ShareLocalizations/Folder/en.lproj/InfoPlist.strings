@@ -1,1 +1,3 @@
-"CFBundleDisplayName" = "Save to Folder";
+/* Display name in the system Share menu. */
+"CFBundleDisplayName" = "Export Markdown";
+"CFBundleName" = "WeChatKB";

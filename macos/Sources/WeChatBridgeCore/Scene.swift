@@ -60,8 +60,9 @@ public struct WeChatScene: Codable, Hashable, Identifiable, Sendable {
         author = try container.decodeIfPresent(String.self, forKey: .author) ?? ""
         applicability = try container.decodeIfPresent(String.self, forKey: .applicability) ?? ""
         requiredSkillIDs = try container.decodeIfPresent([String].self, forKey: .requiredSkillIDs) ?? []
-        compatibleAgents = try container.decodeIfPresent([AgentID].self, forKey: .compatibleAgents)
-            ?? AgentID.allCases
+        let rawAgents = try container.decodeIfPresent([String].self, forKey: .compatibleAgents)
+        let decodedAgents = rawAgents.map(AgentID.decodeList)
+        compatibleAgents = decodedAgents.flatMap { $0.isEmpty ? nil : $0 } ?? AgentID.allCases
         isOfficial = try container.decodeIfPresent(Bool.self, forKey: .isOfficial)
             ?? id.hasPrefix("wechatflow.")
     }
@@ -158,8 +159,9 @@ public struct ScenePackage: Codable, Hashable, Sendable {
         instruction = try container.decode(String.self, forKey: .instruction)
         outputSpec = try container.decodeIfPresent(String.self, forKey: .outputSpec) ?? ""
         requiredSkillIDs = try container.decodeIfPresent([String].self, forKey: .requiredSkillIDs) ?? []
-        compatibleAgents = try container.decodeIfPresent([AgentID].self, forKey: .compatibleAgents)
-            ?? AgentID.allCases
+        let rawAgents = try container.decodeIfPresent([String].self, forKey: .compatibleAgents)
+        let decodedAgents = rawAgents.map(AgentID.decodeList)
+        compatibleAgents = decodedAgents.flatMap { $0.isEmpty ? nil : $0 } ?? AgentID.allCases
         isOfficial = try container.decodeIfPresent(Bool.self, forKey: .isOfficial) ?? false
     }
 

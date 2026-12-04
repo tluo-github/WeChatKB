@@ -23,8 +23,8 @@ plutil -lint "$APP_INFO" "$SHARE_INFO" "$APP_ENTITLEMENTS" "$SHARE_ENTITLEMENTS"
 plutil -lint "$ROOT"/Resources/Localizations/*/*.strings "$ROOT"/Resources/ShareLocalizations/*/*/*.strings >/dev/null
 python3 -m json.tool "$SHARED/Skills/catalog.json" >/dev/null
 
-if [ "${#SHARE_SLOTS[@]}" -ne 12 ]; then
-	echo "expected 12 Share-menu entries, found ${#SHARE_SLOTS[@]}" >&2
+if [ "${#SHARE_SLOTS[@]}" -ne 7 ]; then
+	echo "expected 7 Share-menu entries, found ${#SHARE_SLOTS[@]}" >&2
 	exit 1
 fi
 
@@ -245,51 +245,20 @@ if ! grep -Fq 'stateDirectory.appendingPathComponent("Skills", isDirectory: true
     echo "shared skill library root drifted" >&2
     exit 1
 fi
-for LOGO in doubao qwen claude chatgpt obsidian workbuddy; do
+for LOGO in claude chatgpt; do
 	if ! find "$SHARED/AppLogos" -maxdepth 1 -iname "*$LOGO*" -type f | grep -q .; then
 		echo "missing Agent logo: $LOGO" >&2
 		exit 1
 	fi
 done
 
-# 8. Sparkle. This fork keeps Sparkle linked but deliberately has no update
-#    feed until 微信流 owns its own appcast and signing key. If updates are
-#    switched back on, the same HTTPS/key/signature invariants as upstream
-#    apply immediately.
-AUTO_CHECKS="$(read_plist "$APP_INFO" SUEnableAutomaticChecks)"
-if [ "$AUTO_CHECKS" = "true" ]; then
-	FEED_URL="$(read_plist "$APP_INFO" SUFeedURL)"
-	case "$FEED_URL" in
-		https://*) ;;
-		*) echo "SUFeedURL must use HTTPS: $FEED_URL" >&2; exit 1 ;;
-	esac
-	KEY_BYTES="$(read_plist "$APP_INFO" SUPublicEDKey | base64 --decode 2>/dev/null | wc -c | tr -d ' ')"
-	if [ "$KEY_BYTES" != "32" ]; then
-		echo "SUPublicEDKey must decode to a 32-byte Ed25519 public key" >&2
-		exit 1
-	fi
-	for BOOLEAN_KEY in SURequireSignedFeed SUVerifyUpdateBeforeExtraction; do
-		if [ "$(read_plist "$APP_INFO" "$BOOLEAN_KEY")" != "true" ]; then
-			echo "$BOOLEAN_KEY must be enabled when automatic updates are enabled" >&2
-			exit 1
-		fi
-	done
-	SPARKLE_STATUS="enabled"
-else
-	if /usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$APP_INFO" >/dev/null 2>&1; then
-		echo "SUFeedURL must be removed while automatic updates are disabled" >&2
-		exit 1
-	fi
-	SPARKLE_STATUS="disabled until WeChatBridge owns its appcast"
-fi
-if ! grep -Fq '.package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.9.6")' "$ROOT/Package.swift"; then
-	echo "Sparkle must remain pinned to reviewed version 2.9.6" >&2
+# 8. Strictly offline: no Sparkle dependency or update feed keys.
+if grep -Fq "Sparkle" "$ROOT/Package.swift"; then
+	echo "Package.swift must not depend on Sparkle in offline mode" >&2
 	exit 1
 fi
-# Only the app may link it: a framework inside an appex would be a second
-# copy to sign and notarise, for extensions that never update anything.
-if grep -A3 'name: "WeChatBridgeShare",$' "$ROOT/Package.swift" | grep -q Sparkle; then
-	echo "WeChatBridgeShare must not depend on Sparkle" >&2
+if /usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$APP_INFO" >/dev/null 2>&1; then
+	echo "SUFeedURL must not exist in offline mode" >&2
 	exit 1
 fi
 
@@ -298,7 +267,7 @@ if [ ! -x "$ROOT/Scripts/make-dmg.sh" ] || [ ! -x "$ROOT/Scripts/release.sh" ]; 
 	echo "release scripts must stay executable" >&2
 	exit 1
 fi
-for REQUIRED in "$REPO_ROOT/THIRD-PARTY-NOTICES.md" "$ROOT/Resources/Licenses/Sparkle-LICENSE.txt"; do
+for REQUIRED in "$REPO_ROOT/THIRD-PARTY-NOTICES.md"; do
 	if [ ! -s "$REQUIRED" ]; then
 		echo "missing required distribution resource: $REQUIRED" >&2
 		exit 1
@@ -312,8 +281,6 @@ fi
 DMG_WIDTH="$(sips -g pixelWidth "$DMG_BACKGROUND" 2>/dev/null | awk '/pixelWidth:/ {print $2}')"
 DMG_HEIGHT="$(sips -g pixelHeight "$DMG_BACKGROUND" 2>/dev/null | awk '/pixelHeight:/ {print $2}')"
 DMG_DPI="$(sips -g dpiWidth "$DMG_BACKGROUND" 2>/dev/null | awk '/dpiWidth:/ {print $2}')"
-# A 2x asset: Finder reads the point size from the DPI, and a 1x sheet is
-# visibly soft on every Retina display.
 if [ "$DMG_WIDTH" != "1672" ] || [ "$DMG_HEIGHT" != "941" ] || [ "${DMG_DPI%.*}" != "144" ]; then
 	echo "DMG background must be 1672x941 pixels at 144 dpi (836x470.5 pt), got ${DMG_WIDTH}x${DMG_HEIGHT} @ ${DMG_DPI:-?} dpi" >&2
 	exit 1
@@ -324,4 +291,4 @@ if git -C "$ROOT" ls-files 2>/dev/null | grep -qE '\.(p12|pem|key|cer|p8)$'; the
 	exit 1
 fi
 
-echo "Release configuration validation passed: $APP_ID, ${#SHARE_SLOTS[@]} share entries, app group $APP_GROUP, Sparkle 2.9.6 $SPARKLE_STATUS."
+echo "Release configuration validation passed: $APP_ID, ${#SHARE_SLOTS[@]} share entries, app group $APP_GROUP, offline mode."

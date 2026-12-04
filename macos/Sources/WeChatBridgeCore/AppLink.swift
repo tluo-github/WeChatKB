@@ -16,7 +16,7 @@ import Foundation
 /// which is asserted by `Scripts/check-release-config.sh`, since a scheme that
 /// is not registered fails by doing nothing at all.
 public enum AppLink {
-    public static let scheme = "wechatbridge"
+    public static let scheme = "wechatkb"
 
     /// Opens the settings window on 入口, where the forward targets are managed.
     public static let settingsEntries = URL(string: "\(scheme)://settings/entries")!

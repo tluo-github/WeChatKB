@@ -15,39 +15,24 @@ final class ShareActionTests: XCTestCase {
         super.tearDown()
     }
 
-    func testOnlyForwardingActionsNameATargetApp() {
-        XCTAssertEqual(ShareAction.allCases.count, 12)
-        XCTAssertEqual(ShareAction.codex.targetBundleIdentifier, "com.openai.codex")
-        XCTAssertEqual(ShareAction.claude.targetBundleIdentifier, "com.anthropic.claudefordesktop")
-        XCTAssertEqual(ShareAction.doubao.targetBundleIdentifier, "com.bot.pc.doubao")
-        XCTAssertEqual(ShareAction.qwen.targetBundleIdentifier, "com.alibaba.qwenwork")
-        XCTAssertEqual(ShareAction.workBuddy.targetBundleIdentifier, "com.tencent.workbuddy.mac")
-        XCTAssertEqual(ShareAction.weSight.targetBundleIdentifier, "ai.wesight.app")
-        XCTAssertEqual(ShareAction.deepSeekHarness.targetBundleIdentifier, "com.deepseek.dsh")
-        XCTAssertEqual(ShareAction.obsidian.targetBundleIdentifier, "md.obsidian")
+    func testCLIAgentAndLocalActionsDeclareExpectedTargets() {
+        XCTAssertEqual(ShareAction.allCases.count, 7)
+        XCTAssertEqual(ShareAction.codex.targetBundleIdentifiers, ["com.googlecode.iterm2", "com.apple.Terminal", "com.openai.codex"])
+        XCTAssertEqual(ShareAction.claudeCode.targetBundleIdentifiers, ["com.googlecode.iterm2", "com.apple.Terminal", "com.anthropic.claudefordesktop"])
+        XCTAssertEqual(ShareAction.agy.targetBundleIdentifiers, ["com.googlecode.iterm2", "com.apple.Terminal"])
         XCTAssertNil(ShareAction.clipboard.targetBundleIdentifier)
-        // 「沉淀到文件夹」 delivers to a path, not an app.
         XCTAssertNil(ShareAction.folder.targetBundleIdentifier)
-        // 「发送到自定义」 names no app of its own: the one it goes to is chosen
-        // in the share panel and travels in the intent.
+        XCTAssertNil(ShareAction.collect.targetBundleIdentifier)
         XCTAssertNil(ShareAction.custom.targetBundleIdentifier)
     }
 
-    /// Issue #44: WorkBuddy ships under two bundle identifiers, and the
-    /// public download (`com.workbuddy.workbuddy`) read as 未安装.
-    func testWorkBuddyIsKnownUnderBothBundleIdentifiers() {
-        XCTAssertEqual(
-            ShareAction.workBuddy.targetBundleIdentifiers,
-            ["com.tencent.workbuddy.mac", "com.workbuddy.workbuddy"]
-        )
-        XCTAssertEqual(AgentID.matching(bundleIdentifier: "com.workbuddy.workbuddy"), .workBuddy)
-        XCTAssertEqual(AgentID.matching(bundleIdentifier: "com.tencent.workbuddy.mac"), .workBuddy)
-        XCTAssertEqual(ShareAction.clipboard.targetBundleIdentifiers, [])
+    func testLegacyShareActionValuesDecodeGracefully() throws {
+        XCTAssertEqual(try JSONDecoder().decode(ShareAction.self, from: Data("\"claude\"".utf8)), .claudeCode)
+        XCTAssertEqual(try JSONDecoder().decode(ShareAction.self, from: Data("\"obsidian\"".utf8)), .folder)
+        XCTAssertEqual(try JSONDecoder().decode(ShareAction.self, from: Data("\"shelf\"".utf8)), .clipboard)
+        XCTAssertEqual(try JSONDecoder().decode(ShareAction.self, from: Data("\"doubao\"".utf8)), .custom)
     }
 
-    /// The folder entry travels in manifests and intents like every other
-    /// action: a build that cannot decode `folder` would drop the request, so
-    /// the round trip is pinned here.
     func testFolderActionRoundTripsThroughCodable() throws {
         let data = try JSONEncoder().encode(ShareAction.folder)
         XCTAssertEqual(String(data: data, encoding: .utf8), "\"folder\"")
@@ -70,34 +55,25 @@ final class ShareActionTests: XCTestCase {
             return XCTFail("expected a fresh intent")
         }
         XCTAssertEqual(intent.action, .codex)
-        // The second read is the one that matters: without consumption a rescan,
-        // a relaunch or a second window would replay the forward.
         XCTAssertEqual(temporary.reader.consumeIntent(forBatch: batchID), .none)
     }
 
     func testAStaleIntentIsReportedAsExpiredRatherThanCarriedOut() throws {
         let old = Date(timeIntervalSinceNow: -BatchIntent.freshnessWindow - 60)
-        let batchID = try commitBatch(intent: BatchIntent(action: .claude, requestedAt: old))
+        let batchID = try commitBatch(intent: BatchIntent(action: .claudeCode, requestedAt: old))
 
-        // Reported as its own case — pasting into whatever is frontmost hours
-        // later is worse than doing nothing, but the history still has to be
-        // able to say the forward never happened — and still removed from disk.
         let result = temporary.reader.consumeIntent(forBatch: batchID)
         guard case .expired(let intent) = result else {
             return XCTFail("expected an expired intent, got \(result)")
         }
-        XCTAssertEqual(intent.action, .claude)
+        XCTAssertEqual(intent.action, .claudeCode)
         XCTAssertFalse(FileManager.default.fileExists(atPath: intentURL(batchID).path))
     }
 
-    /// The clipboard entry writes no request: the extension finishes it before
-    /// the app launches.
     func testOnlyForwardsWriteAnIntent() {
         XCTAssertFalse(ShareAction.clipboard.needsIntent)
-        for action in [
-            ShareAction.codex, .claude, .doubao, .qwen, .workBuddy,
-            .weSight, .deepSeekHarness, .obsidian, .folder, .custom,
-        ] {
+        XCTAssertFalse(ShareAction.collect.needsIntent)
+        for action in [ShareAction.folder, .codex, .claudeCode, .agy, .custom] {
             XCTAssertTrue(action.needsIntent, "\(action)")
         }
     }
@@ -120,13 +96,8 @@ final class ShareActionTests: XCTestCase {
     func testTheBatchItselfSurvivesItsIntentBeingConsumed() throws {
         let batchID = try commitBatch(intent: BatchIntent(action: .clipboard, requestedAt: Date()))
         _ = temporary.reader.consumeIntent(forBatch: batchID)
-
-        // A forward that already happened must not take the files with it: the
-        // same archive is still in the history to send again.
         XCTAssertEqual(temporary.reader.loadBatches().flatMap(\.items).count, 1)
     }
-
-    // MARK: - Helpers
 
     private func intentURL(_ batchID: UUID) -> URL {
         temporary.inbox.ready

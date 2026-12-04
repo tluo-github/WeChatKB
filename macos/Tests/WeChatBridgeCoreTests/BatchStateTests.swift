@@ -20,7 +20,7 @@ final class BatchStateTests: XCTestCase {
     // MARK: - Manifest
 
     func testAManifestWithoutAnActionFieldReadsAsClipboard() throws {
-        let directory = try temporary.commitBatch(names: ["旧的.zip"], action: .claude)
+        let directory = try temporary.commitBatch(names: ["旧的.zip"], action: .claudeCode)
         try stripActionFromManifest(at: directory)
 
         let batch = try XCTUnwrap(temporary.reader.loadBatches().first)
@@ -47,7 +47,7 @@ final class BatchStateTests: XCTestCase {
     // MARK: - Initialisation
 
     func testAForwardBatchStartsWithoutAnOutcome() throws {
-        try temporary.commitBatch(names: ["a.zip"], action: .claude)
+        try temporary.commitBatch(names: ["a.zip"], action: .claudeCode)
 
         let batch = try XCTUnwrap(temporary.reader.loadBatches().first)
         XCTAssertNil(batch.outcome)
@@ -60,7 +60,7 @@ final class BatchStateTests: XCTestCase {
     }
 
     func testABatchIsOnlyEverFirstSeenOnce() throws {
-        try temporary.commitBatch(names: ["a.zip"], action: .claude)
+        try temporary.commitBatch(names: ["a.zip"], action: .claudeCode)
 
         XCTAssertEqual(temporary.reader.loadBatches().map(\.isFirstSeen), [true])
         XCTAssertEqual(temporary.reader.loadBatches().map(\.isFirstSeen), [false])
@@ -91,7 +91,7 @@ final class BatchStateTests: XCTestCase {
     }
 
     func testTrashingOneItemKeepsTheRest() throws {
-        try temporary.commitBatch(names: ["a.zip", "b.zip"], action: .claude)
+        try temporary.commitBatch(names: ["a.zip", "b.zip"], action: .claudeCode)
         let batch = try XCTUnwrap(temporary.reader.loadBatches().first)
 
         try temporary.reader.discard(item: batch.items[0])
@@ -108,12 +108,12 @@ final class BatchStateTests: XCTestCase {
         try temporary.commitBatch(
             names: ["old.zip"],
             createdAt: now.addingTimeInterval(-week - 60),
-            action: .claude
+            action: .claudeCode
         )
         try temporary.commitBatch(
             names: ["fresh.zip"],
             createdAt: now.addingTimeInterval(-60),
-            action: .claude
+            action: .claudeCode
         )
 
         XCTAssertEqual(temporary.reader.pruneHistory(olderThan: week, now: now), 1)
@@ -148,13 +148,13 @@ final class BatchStateTests: XCTestCase {
     func testALegacyManifestWithALiveIntentUsesThatIntent() throws {
         let directory = try temporary.commitBatch(
             names: ["转发过的.zip"],
-            action: .claude,
-            intent: BatchIntent(action: .claude, requestedAt: Date())
+            action: .claudeCode,
+            intent: BatchIntent(action: .claudeCode, requestedAt: Date())
         )
         try stripActionFromManifest(at: directory)
 
         let batch = try XCTUnwrap(temporary.reader.loadBatches().first)
-        XCTAssertEqual(batch.action, .claude)
+        XCTAssertEqual(batch.action, .claudeCode)
     }
 
     func testTheResolvedActionOutlivesTheConsumedIntent() throws {

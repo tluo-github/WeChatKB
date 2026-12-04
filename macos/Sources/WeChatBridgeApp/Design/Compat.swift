@@ -76,6 +76,7 @@ extension View {
         }
     }
 
+    @available(macOS 14, *)
     private static func keyHandlers(
         up: (() -> Void)?,
         down: (() -> Void)?,

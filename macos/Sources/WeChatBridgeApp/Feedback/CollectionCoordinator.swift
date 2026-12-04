@@ -28,7 +28,7 @@ final class CollectionCoordinator: ObservableObject {
         self.targets = targets
         self.preferences = preferences
         self.runner = runner
-        selection = UserDefaults.standard.string(forKey: "collection.lastTarget") ?? ""
+        selection = UserDefaults.standard.string(forKey: "collection.lastTarget") ?? ShareAction.folder.rawValue
         sceneID = UserDefaults.standard.string(forKey: "collection.lastScene") ?? ""
         model.didCollect.sink { [weak self] id in
             guard let self else { return }
@@ -47,25 +47,34 @@ final class CollectionCoordinator: ObservableObject {
     var group: BatchCollection? { groupID.flatMap(model.collection) }
     var destinations: [ForwardDestination] {
         targets.destinations.filter { destination in
-            if destination.action == .obsidian { return preferences.obsidianVaultPath?.isEmpty == false }
+            if destination.action == .folder { return true }
+            if destination.action.isCLIAgent {
+                let configured = preferences.cliTerminalBundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !configured.isEmpty, InstalledApp.lookup(configured).isInstalled {
+                    return true
+                }
+            }
             guard let bundle = destination.target?.bundleIdentifier ?? destination.action.installedTargetBundleIdentifier else { return false }
             return InstalledApp.lookup(bundle).isInstalled
         }
     }
     var chosenDestination: ForwardDestination? { destinations.first { $0.id == selection } }
-    var isFileDestination: Bool { selection == "copy" || selection == "folder" }
+    var isFileDestination: Bool { selection == "copy" || selection == "pickFolder" || chosenDestination?.action == .folder }
     var scenes: [WeChatScene] {
         guard !isFileDestination else { return [] }
-        let bundle = chosenDestination?.target?.bundleIdentifier ?? chosenDestination?.action.installedTargetBundleIdentifier
-        let agent = bundle.flatMap(AgentID.matching(bundleIdentifier:))
+        let agent = chosenDestination.flatMap { destination -> AgentID? in
+            if let byAction = AgentID.matching(destination.action) { return byAction }
+            let bundle = destination.target?.bundleIdentifier ?? destination.action.installedTargetBundleIdentifier
+            return bundle.flatMap(AgentID.matching(bundleIdentifier:))
+        }
         return preferences.scenes.enabledScenes.filter { scene in agent.map { scene.compatibleAgents.contains($0) } ?? true }
     }
     var buttonTitle: String {
         let count = group.map { model.collectionBatches($0).flatMap(\.items).count } ?? 0
         if selection == "copy" { return L10n.format("复制 %d 个文件", count) }
-        if selection == "folder" { return L10n.format("保存 %d 个文件", count) }
-        if chosenDestination?.action == .obsidian { return L10n.text("保存到 Obsidian") }
-        return L10n.format("附加到 %@", chosenDestination?.title ?? L10n.text("目标应用"))
+        if selection == "pickFolder" { return L10n.text("选择文件夹并导出 Markdown") }
+        if chosenDestination?.action == .folder { return L10n.text("导出为 Markdown") }
+        return L10n.format("发送到 %@", chosenDestination?.title ?? L10n.text("目标应用"))
     }
 
     func show(_ id: UUID, delivery: Bool = false) {
@@ -172,45 +181,49 @@ final class CollectionCoordinator: ObservableObject {
 
     func deliver() {
         guard let id = groupID, let group, group.status != .delivering,
-              isFileDestination || chosenDestination != nil else { return }
+              selection == "copy" || selection == "pickFolder" || chosenDestination != nil else { return }
         let destination = chosenDestination
         let chosenScene = isFileDestination ? nil : scenes.first { $0.id == sceneID }
-        var folder: URL?
-        if selection == "folder" {
+        var customFolder: URL?
+        if selection == "pickFolder" {
             let picker = NSOpenPanel()
             picker.canChooseDirectories = true
             picker.canChooseFiles = false
             picker.allowsMultipleSelection = false
-            picker.prompt = L10n.text("保存")
+            picker.canCreateDirectories = true
+            picker.prompt = L10n.text("导出 Markdown")
             guard picker.runModal() == .OK, let url = picker.url else { return }
-            folder = url
+            customFolder = url
         }
         guard let urls = model.freezeCollection(id) else { errorMessage = model.inboxFailure; return }
         UserDefaults.standard.set(selection, forKey: "collection.lastTarget")
         UserDefaults.standard.set(chosenScene?.id ?? "", forKey: "collection.lastScene")
         hide()
-        if isFileDestination {
-            let copied = selection == "copy"
+        if selection == "copy" {
             runner.enqueueExclusive { [weak self] in
                 guard let self else { return }
-                do {
-                    if let folder {
-                        _ = try await Task.detached(priority: .userInitiated) {
-                            try FolderDelivery.save(urls, to: folder, checkCancellation: { try Task.checkCancellation() })
-                        }.value
-                    } else if !FilePasteboard.write(urls) { throw CocoaError(.fileWriteUnknown) }
+                if FilePasteboard.write(urls) {
                     self.model.recordDelivery(urls: urls, action: .clipboard)
-                    self.complete(id, succeeded: true, target: copied ? L10n.text("剪贴板") : L10n.text("文件夹"), detail: copied ? L10n.text("已复制文件") : L10n.text("已保存到文件夹"))
-                } catch {
-                    self.complete(id, succeeded: false, target: copied ? L10n.text("剪贴板") : L10n.text("文件夹"), detail: error.localizedDescription)
+                    self.complete(id, succeeded: true, target: L10n.text("剪贴板"), detail: L10n.text("已复制文件"))
+                } else {
+                    self.complete(id, succeeded: false, target: L10n.text("剪贴板"), detail: CocoaError(.fileWriteUnknown).localizedDescription)
                 }
+            }
+        } else if let customFolder {
+            let arrival = ArrivedBatch(action: .folder, target: nil, urls: urls)
+            runner.deliverCollection(arrival, scene: nil, customFolderPath: customFolder.path) { [weak self] success, failure in
+                guard let self else { return }
+                let detail = success
+                    ? L10n.format("已合并导出 Markdown 到 %@", customFolder.lastPathComponent)
+                    : (failure ?? L10n.text("导出 Markdown 失败，原始文件已保留。"))
+                self.complete(id, succeeded: success, target: customFolder.lastPathComponent, detail: detail)
             }
         } else if let destination {
             let arrival = ArrivedBatch(action: destination.action, target: destination.target, urls: urls)
             runner.deliverCollection(arrival, scene: chosenScene) { [weak self] success, failure in
                 guard let self else { return }
                 let detail = success
-                    ? (destination.action == .obsidian ? L10n.text("已保存到 Obsidian") : L10n.format("已执行粘贴，请在 %@ 确认附件后发送。", destination.title))
+                    ? (destination.action == .folder ? L10n.text("已合并导出为 Markdown 知识库") : L10n.format("已执行粘贴，请在 %@ 确认后发送。", destination.title))
                     : (failure ?? L10n.text("目标未能接收附件，原始文件已保留。"))
                 self.complete(id, succeeded: success, target: destination.title, detail: detail, scene: chosenScene?.name)
             }
@@ -355,15 +368,15 @@ private struct CollectionPanelView: View {
 
     private func delivery(_ group: BatchCollection) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(L10n.text("文字、图片和视频保留在原始 ZIP 中。"))
+            Text(L10n.text("合并导出 Markdown 时，图片和附件原样保留并按聊天名归档。"))
                 .font(Typo.paneCaption).foregroundStyle(Theme.inkSecondary)
             Text(L10n.text("交付到")).font(Typo.captionStrong)
             ForEach(coordinator.destinations) { destination in
                 destinationButton(destination.title, id: destination.id)
             }
             Divider()
-            destinationButton(L10n.text("复制文件"), id: "copy")
-            destinationButton(L10n.text("保存到文件夹"), id: "folder")
+            destinationButton(L10n.text("导出 Markdown 到其他文件夹…"), id: "pickFolder")
+            destinationButton(L10n.text("复制原始文件"), id: "copy")
             Picker(L10n.text("场景"), selection: $coordinator.sceneID) {
                 Text(L10n.text("直接交付，不附加场景")).tag("")
                 ForEach(coordinator.scenes) { Text($0.name).tag($0.id) }

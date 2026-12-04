@@ -156,18 +156,12 @@ final class ForwardTargets: ObservableObject {
     var isEmpty: Bool { targets.isEmpty }
 
     /// Built-ins first, then the user's own in the order they arranged them.
-    /// The one-key entries are not special beyond being first: they are simply
-    /// the two destinations WeChatBridge ships knowing about.
     var destinations: [ForwardDestination] {
         [
+            ForwardDestination(action: .folder, target: nil),
             ForwardDestination(action: .codex, target: nil),
-            ForwardDestination(action: .claude, target: nil),
-            ForwardDestination(action: .doubao, target: nil),
-            ForwardDestination(action: .qwen, target: nil),
-            ForwardDestination(action: .workBuddy, target: nil),
-            ForwardDestination(action: .weSight, target: nil),
-            ForwardDestination(action: .deepSeekHarness, target: nil),
-            ForwardDestination(action: .obsidian, target: nil),
+            ForwardDestination(action: .claudeCode, target: nil),
+            ForwardDestination(action: .agy, target: nil),
         ] + targets.map { ForwardDestination(action: .custom, target: $0) }
     }
 

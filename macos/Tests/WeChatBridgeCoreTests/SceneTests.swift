@@ -80,10 +80,11 @@ final class SceneTests: XCTestCase {
         """
         let decodedV2 = try ScenePackage.decoder().decode(ScenePackage.self, from: Data(v2.utf8))
         XCTAssertEqual(decodedV2.requiredSkillIDs, ["wechatbridge.wechat-article-extract"])
-        XCTAssertEqual(decodedV2.compatibleAgents, [.chatGPTCodex])
+        XCTAssertEqual(decodedV2.compatibleAgents, [.codex])
         XCTAssertTrue(decodedV2.isOfficial)
-        XCTAssertEqual(AgentID.matching(.weSight), .weSight)
-        XCTAssertNil(AgentID.matching(.deepSeekHarness))
+        XCTAssertEqual(AgentID.matching(.claudeCode), .claudeCode)
+        XCTAssertEqual(AgentID.matching(.agy), .agy)
+        XCTAssertNil(AgentID.matching(.folder))
     }
 
     func testOfficialTaskCopiesToAnEditableUserTask() {
@@ -93,7 +94,7 @@ final class SceneTests: XCTestCase {
             instruction: "整理",
             outputSpec: "输出",
             requiredSkillIDs: ["skill"],
-            compatibleAgents: [.doubao],
+            compatibleAgents: [.agy],
             isOfficial: true
         )
         let copied = SceneSettings(scenes: [official]).copiedAsUserTask(official)

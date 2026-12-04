@@ -24,7 +24,6 @@ enum AppVersion {
 }
 
 struct AboutPane: View {
-    @ObservedObject var updater: AppUpdater
     @State private var showingLicenses = false
     @State private var hoveringLicenses = false
 
@@ -33,59 +32,15 @@ struct AboutPane: View {
             appHeader
             divider
 
-            aboutSection(title: L10n.text("软件更新"), systemImage: "arrow.triangle.2.circlepath") {
-                if updater.usesSparkleFeed {
-                    paragraph(L10n.text("自动检查并安装新版本。"))
-                } else {
-                    paragraph(L10n.text("从蓝奏云分享页检查新版本。"))
-                    updateStatus
-                }
-                HStack(spacing: Space.m) {
-                    Button(L10n.text("检查更新…")) { updater.checkForUpdates() }
-                        .buttonStyle(SettingsActionButtonStyle(width: 150))
-                        .disabled(!updater.canCheckForUpdates)
-                    if let release = updater.availableUpdate {
-                        Button(L10n.text("前往下载")) {
-                            AppLinks.open(release.pageURL.absoluteString)
-                        }
-                        .buttonStyle(SettingsActionButtonStyle(width: 150))
-                    }
-                }
-                if updater.availableUpdate != nil {
-                    paragraph(L10n.format("网盘密码：%@", LanzouUpdateChecker.sharePassword))
-                }
+            aboutSection(title: L10n.text("本地隐私保障"), systemImage: "lock.shield") {
+                paragraph(L10n.text("纯本地离线运行，不包含任何联网请求、云端账号或自动更新，聊天记录与附件只保存在本机。"))
             }
             .padding(.vertical, Space.xl)
-            .task { updater.checkForUpdatesIfIdle() }
 
             divider
 
             aboutSection(title: L10n.text("WeChatBridge 做什么"), systemImage: "info.circle") {
-                paragraph(L10n.text("在微信的转发菜单里，直接把聊天记录送到你要用的地方。"))
-            }
-            .padding(.vertical, Space.xl)
-
-            divider
-
-            aboutSection(title: L10n.text("项目与支持"), systemImage: "arrow.up.right.square") {
-                paragraph(L10n.text("在 GitHub 上查看项目，访问官网，或向我们提交建议与问题。"))
-                HStack(spacing: Space.m) {
-                    linkButton(
-                        L10n.text("访问项目"),
-                        systemImage: "chevron.left.forwardslash.chevron.right",
-                        url: AppLinks.github
-                    )
-                    linkButton(
-                        L10n.text("访问官网"),
-                        systemImage: "globe",
-                        url: AppLinks.website
-                    )
-                    linkButton(
-                        L10n.text("提交反馈"),
-                        systemImage: "bubble.left",
-                        url: AppLinks.issues
-                    )
-                }
+                paragraph(L10n.text("在微信的转发菜单里，将聊天记录一键导出为标准 Markdown 知识库，或转发到 iTerm2 中的 Codex、Claude Code、agy 等 CLI 工具。"))
             }
             .padding(.vertical, Space.xl)
 
@@ -182,40 +137,6 @@ struct AboutPane: View {
         }
     }
 
-    private func linkButton(_ title: String, systemImage: String, url: String) -> some View {
-        Button {
-            AppLinks.open(url)
-        } label: {
-            Label(title, systemImage: systemImage)
-        }
-        .buttonStyle(SettingsActionButtonStyle(width: 150))
-    }
-
-    @ViewBuilder
-    private var updateStatus: some View {
-        switch updater.updateState {
-        case .idle:
-            paragraph(L10n.text("尚未检查更新。"))
-        case .checking:
-            HStack(spacing: 10) {
-                ProgressView()
-                    .controlSize(.small)
-                Text(L10n.text("正在检查更新…"))
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.inkSecondary)
-            }
-        case .upToDate:
-            paragraph(L10n.format("已是最新版本 %@ (%@)。", AppVersion.short, AppVersion.build))
-        case .updateAvailable(let release):
-            paragraph(L10n.format(
-                "发现新版本 %@ (%@)，大小 %@。",
-                release.versionLabel, String(release.build), release.size
-            ))
-        case .failed(let message):
-            paragraph(L10n.format("检查更新失败：%@", message))
-        }
-    }
-
     private func paragraph(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 14))
@@ -296,13 +217,6 @@ private struct LicenseDocument: Identifiable {
                 title: L10n.text("第三方声明"),
                 resource: "THIRD-PARTY-NOTICES",
                 fileExtension: "md"
-            ),
-            document(
-                id: "sparkle",
-                title: L10n.text("Sparkle 许可"),
-                resource: "Sparkle-LICENSE",
-                fileExtension: "txt",
-                subdirectory: "Licenses"
             )
         ].compactMap { $0 }
     }
