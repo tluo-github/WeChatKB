@@ -303,6 +303,34 @@ public struct SceneSettings: Codable, Hashable, Sendable {
                 isOfficial: true
             ),
             WeChatScene(
+                id: "wechatflow.official.article-download",
+                name: L10n.text("公众号文章下载"),
+                summary: L10n.text("把聊天里的公众号文章链接下载为本地 Markdown 归档，图片自动本地化。"),
+                instruction: L10n.text("读取附件中的聊天记录，找出公众号文章链接（mp.weixin.qq.com），用 {{skill:wechat-article-download}} 下载为本地 Markdown 归档并保存正文图片。"),
+                outputSpec: L10n.text("报告每篇文章的标题、输出目录、Markdown 文件路径以及下载失败的链接。"),
+                keywords: ["公众号", "文章", "下载"],
+                enabled: false,
+                packageVersion: "1.0.0",
+                author: "微信流",
+                applicability: L10n.text("适合需要把公众号文章长期离线存档到本地知识库的群聊。"),
+                requiredSkillIDs: ["wechat-article-download"],
+                isOfficial: true
+            ),
+            WeChatScene(
+                id: "wechatflow.official.video-download",
+                name: L10n.text("视频号视频下载"),
+                summary: L10n.text("把聊天里的视频号分享链接解析并下载为本地可播放的 mp4 文件。"),
+                instruction: L10n.text("读取附件中的聊天记录，找出视频号分享链接（weixin.qq.com/sph/ 或 channels.weixin.qq.com），用 {{skill:wechat-video-download}} 解析并下载为本地可播放的 mp4 文件。"),
+                outputSpec: L10n.text("报告每个视频的保存路径、文件大小、时长，以及无法解析或下载失败的链接。"),
+                keywords: ["视频号", "视频", "下载"],
+                enabled: false,
+                packageVersion: "1.0.0",
+                author: "微信流",
+                applicability: L10n.text("适合包含视频号分享链接、需要把视频保存到本地的群聊和收藏群。"),
+                requiredSkillIDs: ["wechat-video-download"],
+                isOfficial: true
+            ),
+            WeChatScene(
                 id: "wechatflow.official.video-reading",
                 name: L10n.text("视频信息读取"),
                 summary: L10n.text("读取聊天里的视频链接或文件，提炼逐字稿、摘要和关键时间点。"),

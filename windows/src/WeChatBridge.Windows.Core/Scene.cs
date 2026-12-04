@@ -209,6 +209,32 @@ public sealed class SceneSettings
         },
         new WeChatScene
         {
+            Id = "wechatflow.official.article-download",
+            Name = "公众号文章下载",
+            Summary = "把聊天里的公众号文章链接下载为本地 Markdown 归档，图片自动本地化。",
+            Instruction = "读取附件中的聊天记录，找出公众号文章链接（mp.weixin.qq.com），用 {{skill:wechat-article-download}} 下载为本地 Markdown 归档并保存正文图片。",
+            OutputSpec = "报告每篇文章的标题、输出目录、Markdown 文件路径以及下载失败的链接。",
+            Keywords = ["公众号", "文章", "下载"],
+            Author = "微信流",
+            Applicability = "适合需要把公众号文章长期离线存档到本地知识库的群聊。",
+            RequiredSkillIDs = ["wechat-article-download"],
+            IsOfficial = true,
+        },
+        new WeChatScene
+        {
+            Id = "wechatflow.official.video-download",
+            Name = "视频号视频下载",
+            Summary = "把聊天里的视频号分享链接解析并下载为本地可播放的 mp4 文件。",
+            Instruction = "读取附件中的聊天记录，找出视频号分享链接（weixin.qq.com/sph/ 或 channels.weixin.qq.com），用 {{skill:wechat-video-download}} 解析并下载为本地可播放的 mp4 文件。",
+            OutputSpec = "报告每个视频的保存路径、文件大小、时长，以及无法解析或下载失败的链接。",
+            Keywords = ["视频号", "视频", "下载"],
+            Author = "微信流",
+            Applicability = "适合包含视频号分享链接、需要把视频保存到本地的群聊和收藏群。",
+            RequiredSkillIDs = ["wechat-video-download"],
+            IsOfficial = true,
+        },
+        new WeChatScene
+        {
             Id = "wechatflow.official.video-reading",
             Name = "视频信息读取",
             Summary = "读取聊天里的视频链接或文件，提炼逐字稿、摘要和关键时间点。",

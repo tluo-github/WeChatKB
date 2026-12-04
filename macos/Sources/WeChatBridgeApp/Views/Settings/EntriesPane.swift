@@ -183,6 +183,7 @@ struct EntriesPane: View {
             "com.github.wez.wezterm",
             "com.openai.codex",
             "com.anthropic.claudefordesktop",
+            "com.google.antigravity",
         ]
         var result: [(String, String)] = []
         for id in candidates {

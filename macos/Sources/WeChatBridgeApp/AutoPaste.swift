@@ -72,8 +72,12 @@ enum AutoPaste {
         // A short settle after the app is frontmost, so the window has had a
         // turn of its own run loop to focus its input field.
         try? await Task.sleep(nanoseconds: 350_000_000)
-        // …and when it has not: see `focusTextInput`.
-        if let pid { focusTextInput(pid: pid) }
+        // …and when it has not: see `focusTextInput`. Skip for terminal emulators
+        // (iTerm2, Terminal, etc.), whose active tab/pane already owns focus on
+        // activation and where walking AXTextArea can focus the wrong split/bar.
+        if let pid, !ForwardTargets.terminalBundleIdentifiers.contains(bundleIdentifier) {
+            focusTextInput(pid: pid)
+        }
         try? await Task.sleep(nanoseconds: focusSettle)
 
         guard isTrusted else { throw Failure.notTrusted }

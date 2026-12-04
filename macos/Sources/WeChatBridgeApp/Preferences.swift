@@ -47,7 +47,7 @@ final class Preferences: ObservableObject {
         onboardingStep = defaults.object(forKey: Key.onboardingStep) as? Int ?? 0
         historyRetentionDays = defaults.object(forKey: Key.historyRetentionDays) as? Int
             ?? Self.defaultHistoryRetentionDays
-        showInDock = defaults.object(forKey: Key.showInDock) as? Bool ?? false
+        showInDock = defaults.object(forKey: Key.showInDock) as? Bool ?? true
         scenes = defaults.data(forKey: Key.scenes)
             .flatMap { try? JSONDecoder().decode(SceneSettings.self, from: $0) }
             ?? defaults.data(forKey: Key.scenesV2)

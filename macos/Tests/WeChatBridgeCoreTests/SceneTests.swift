@@ -43,7 +43,7 @@ final class SceneTests: XCTestCase {
         }
         """
         let settings = try JSONDecoder().decode(SceneSettings.self, from: Data(json.utf8))
-        XCTAssertEqual(settings.scenes.count, 7)
+        XCTAssertEqual(settings.scenes.count, SceneSettings.starterScenes.count + 2)
         XCTAssertEqual(settings.defaultSceneID, "22222222-2222-2222-2222-222222222222")
         XCTAssertTrue(settings.attachToForwards)
         XCTAssertEqual(settings.scene(id: settings.defaultSceneID)?.instruction, "请翻译")

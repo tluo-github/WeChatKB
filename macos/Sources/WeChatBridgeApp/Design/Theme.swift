@@ -194,16 +194,16 @@ enum Metrics {
     /// How far above its resting place a toast starts.
     static let toastDrop: CGFloat = 6
 
-    /// The settings window's design size, and now also its floor: the window may
-    /// grow past it, but not shrink below it.
+    /// The settings window's minimum size (floor) and default launch size.
     ///
-    /// The height is what 通用 — the pane every launch lands on — actually
-    /// occupies at this width, measured rather than guessed: at 560 the last
-    /// card of that pane sat under the window's edge, and the row a user
-    /// reaches for when the guide needs re-running was the one below the fold.
-    /// The list panes scroll past this, which is what a list is for.
+    /// At 1040 × 800, 通用 displays all three cards without vertical scrolling
+    /// and 场景 has room for the scene list alongside the editor and all three
+    /// CLI agent cards. The window may shrink down to `settingsWidth ×
+    /// settingsHeight` on compact screens.
     static let settingsWidth: CGFloat = 780
     static let settingsHeight: CGFloat = 640
+    static let settingsDefaultWidth: CGFloat = 1040
+    static let settingsDefaultHeight: CGFloat = 800
     static let settingsNavWidth: CGFloat = 176
     /// The navigation column runs to the top of the window and the traffic
     /// lights are drawn over it, so the first item starts below them.

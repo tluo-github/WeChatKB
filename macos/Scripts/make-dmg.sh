@@ -80,12 +80,6 @@ tell application "Finder"
             (POSIX file "$MOUNT_POINT/.background/background.png" as alias)
         set position of item "$APP_NAME" to {242, 224}
         set position of item "Applications" to {602, 224}
-        try
-            set position of item ".background" to {1200, 1200}
-        end try
-        try
-            set position of item ".fseventsd" to {1200, 1200}
-        end try
         update without registering applications
         delay 2
         close
@@ -93,6 +87,7 @@ tell application "Finder"
 end tell
 APPLESCRIPT
 
+chflags hidden "$MOUNT_POINT/.background" 2>/dev/null || true
 sync
 hdiutil detach "$MOUNT_POINT" -quiet
 MOUNTED=0

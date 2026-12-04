@@ -808,5 +808,15 @@
   "聊天记录将整理成笔记，原始 ZIP 仍会保留。": "The conversation becomes a note; the original ZIP is kept.",
   "本批保存失败，之前的批次已保留。请从微信重新分享这一批。": "This batch could not be saved. Previous batches are kept. Share this batch again from WeChat.",
   "正在保存": "Saving",
-  "保存失败": "Save failed"
+  "保存失败": "Save failed",
+  "公众号文章下载": "WeChat Article Download",
+  "把聊天里的公众号文章链接下载为本地 Markdown 归档，图片自动本地化。": "Download WeChat article links from chat into local Markdown archives with localized images.",
+  "读取附件中的聊天记录，找出公众号文章链接（mp.weixin.qq.com），用 {{skill:wechat-article-download}} 下载为本地 Markdown 归档并保存正文图片。": "Read the chat history in the attachment, find WeChat article links (mp.weixin.qq.com), and use {{skill:wechat-article-download}} to download them into local Markdown archives with images.",
+  "报告每篇文章的标题、输出目录、Markdown 文件路径以及下载失败的链接。": "Report each article's title, output folder, Markdown file path, and any failed links.",
+  "适合需要把公众号文章长期离线存档到本地知识库的群聊。": "For chats where you want to archive WeChat articles locally for offline reading.",
+  "视频号视频下载": "WeChat Channels Video Download",
+  "把聊天里的视频号分享链接解析并下载为本地可播放的 mp4 文件。": "Parse WeChat Channels share links from chat and download them as playable local MP4 files.",
+  "读取附件中的聊天记录，找出视频号分享链接（weixin.qq.com/sph/ 或 channels.weixin.qq.com），用 {{skill:wechat-video-download}} 解析并下载为本地可播放的 mp4 文件。": "Read the chat history in the attachment, find WeChat Channels links (weixin.qq.com/sph/ or channels.weixin.qq.com), and use {{skill:wechat-video-download}} to download them as playable local MP4 files.",
+  "报告每个视频的保存路径、文件大小、时长，以及无法解析或下载失败的链接。": "Report each video's saved path, file size, duration, and any links that could not be downloaded.",
+  "适合包含视频号分享链接、需要把视频保存到本地的群聊和收藏群。": "For chats and saved groups with WeChat Channels links you want to save locally."
 }

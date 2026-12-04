@@ -81,16 +81,27 @@ final class SettingsWindowController {
         window.isReleasedWhenClosed = false
         // `fullSizeContentView` puts the content view over the whole frame, so
         // the frame is the design size — setting the *content* size would add
-        // the title bar to it again.
-        window.setFrame(
-            NSRect(origin: .zero, size: NSSize(width: Metrics.settingsWidth, height: Metrics.settingsHeight)),
-            display: false
+        // the title bar to it again. Clamp to the main screen's visible frame
+        // so compact 13" screens never overflow.
+        let visibleFrame = NSScreen.main?.visibleFrame
+        let targetWidth = min(
+            Metrics.settingsDefaultWidth,
+            (visibleFrame?.width ?? Metrics.settingsDefaultWidth) - 40
         )
+        let targetHeight = min(
+            Metrics.settingsDefaultHeight,
+            (visibleFrame?.height ?? Metrics.settingsDefaultHeight) - 40
+        )
+        let initialSize = NSSize(
+            width: max(Metrics.settingsWidth, targetWidth),
+            height: max(Metrics.settingsHeight, targetHeight)
+        )
+        window.setFrame(NSRect(origin: .zero, size: initialSize), display: false)
         window.center()
         // Last, so the frame the user dragged to wins over the centred default.
         // A window that can be resized and then forgets reads as one that is
         // still fixed.
-        _ = window.setFrameAutosaveName("WeChatBridgeSettings")
+        _ = window.setFrameAutosaveName("WeChatKBSettings")
         self.window = window
 
         window.makeKeyAndOrderFront(nil)

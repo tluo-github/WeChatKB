@@ -80,7 +80,7 @@ public sealed class SceneStoreTests
             }
             """);
         var settings = new SceneStore(directory).Load();
-        Assert.Equal(7, settings.Scenes.Count);
+        Assert.Equal(SceneSettings.StarterScenes().Count + 2, settings.Scenes.Count);
         Assert.Equal("22222222-2222-2222-2222-222222222222", settings.DefaultSceneID);
         Assert.True(settings.AttachToForwards);
         Assert.Equal("请翻译", settings.Scene(settings.DefaultSceneID)?.Instruction);

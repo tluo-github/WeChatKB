@@ -3,11 +3,11 @@ import Combine
 import WeChatBridgeCore
 import SwiftUI
 
-/// A menu bar app with one on-demand window.
+/// A menu bar & Dock app with an on-demand settings window.
 ///
-/// By default `LSUIElement` keeps WeChatBridge out of the Dock: it is a resident
-/// receiver, and the share extension launches it in the background where a
-/// bouncing Dock icon would be noise. Users can opt into a Dock icon in General.
+/// `LSUIElement` keeps cold background launches from flashing before AppKit
+/// runs `applyActivationPolicy()`, where `showInDock` defaults to `true` (`.regular`)
+/// and users can switch to menu-bar-only mode in General.
 @main
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {

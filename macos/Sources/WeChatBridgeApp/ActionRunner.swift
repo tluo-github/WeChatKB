@@ -281,9 +281,7 @@ final class ActionRunner {
     }
 
     private func shouldExportMarkdownForCLI(action: ShareAction, target: ForwardTarget?) -> Bool {
-        guard action.isCLIAgent, preferences.cliExportMarkdownBeforePaste else { return false }
-        guard let bundleID = resolveBundleIdentifier(for: action, target: target) else { return false }
-        return ForwardTargets.terminalBundleIdentifiers.contains(bundleID)
+        action.isCLIAgent && preferences.cliExportMarkdownBeforePaste
     }
 
     private func forward(
@@ -313,7 +311,6 @@ final class ActionRunner {
         var pasteURLs = pasteURLsOverride ?? arrival.urls
         if pasteURLsOverride == nil,
            action.isCLIAgent,
-           isTerminal,
            preferences.cliExportMarkdownBeforePaste {
             if let notes = try? KnowledgeDelivery.deliver(
                 urls: arrival.urls,
@@ -349,6 +346,13 @@ final class ActionRunner {
 
         authorization.refresh()
         guard authorization.isTrusted else {
+            // Even without Accessibility permission for automatic ⌘V, still
+            // bring the target app (e.g. iTerm2) to the front so the user sees
+            // an immediate effect and only needs to press ⌘V.
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = true
+            configuration.addsToRecentItems = false
+            _ = try? await NSWorkspace.shared.openApplication(at: applicationURL, configuration: configuration)
             fallBack(
                 arrival,
                 message: pathOnly

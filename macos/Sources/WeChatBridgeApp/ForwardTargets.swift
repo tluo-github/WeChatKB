@@ -182,7 +182,7 @@ final class ForwardTargets: ObservableObject {
     /// terminal can never take a pasted file, so the checkbox would be the
     /// first thing the user had to find after adding one. A guess is only a
     /// default — the row's checkbox still decides.
-    static let terminalBundleIdentifiers: Set<String> = [
+    nonisolated static let terminalBundleIdentifiers: Set<String> = [
         "com.apple.Terminal",
         "com.googlecode.iterm2",
         "dev.warp.Warp-Stable",
