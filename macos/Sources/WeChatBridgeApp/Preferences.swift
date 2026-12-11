@@ -25,6 +25,7 @@ final class Preferences: ObservableObject {
         static let folderDeliverySubfolder = "com.wechatkb.folderDeliverySubfolder"
         static let cliTerminalBundleIdentifier = "com.wechatkb.cliTerminalBundleIdentifier"
         static let cliExportMarkdownBeforePaste = "com.wechatkb.cliExportMarkdownBeforePaste"
+        static let preferAgentDesk = "com.wechatkb.preferAgentDesk.v1"
     }
 
     static let defaultHistoryRetentionDays = 7
@@ -66,6 +67,7 @@ final class Preferences: ObservableObject {
             ?? Self.defaultFolderDeliverySubfolder
         cliTerminalBundleIdentifier = defaults.string(forKey: Key.cliTerminalBundleIdentifier) ?? ""
         cliExportMarkdownBeforePaste = defaults.object(forKey: Key.cliExportMarkdownBeforePaste) as? Bool ?? true
+        preferAgentDesk = defaults.object(forKey: Key.preferAgentDesk) as? Bool ?? true
     }
 
     @Published var onboardingCompleted: Bool {
@@ -134,6 +136,11 @@ final class Preferences: ObservableObject {
     /// paste the `.md` file path instead of the raw `.zip` path.
     @Published var cliExportMarkdownBeforePaste: Bool {
         didSet { defaults.set(cliExportMarkdownBeforePaste, forKey: Key.cliExportMarkdownBeforePaste) }
+    }
+
+    /// 检测到本机 AgentDesk（`~/.agent-desk/bin/desk-cli`）时，静默通过 AgentDesk 新开独立会话。
+    @Published var preferAgentDesk: Bool {
+        didSet { defaults.set(preferAgentDesk, forKey: Key.preferAgentDesk) }
     }
 
     func selectSceneForNextForward(id: String) {

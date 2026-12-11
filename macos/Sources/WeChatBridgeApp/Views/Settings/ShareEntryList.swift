@@ -9,6 +9,7 @@ struct ShareEntryList: View {
     var compactDetails = false
     var folderPath = ""
     var cliTerminalName = "iTerm2"
+    var usingAgentDesk = false
     var customTargetCount = 0
     var configure: ((ShareAction) -> Void)?
 
@@ -166,6 +167,9 @@ struct ShareEntryList: View {
             case .collect:
                 return L10n.text("多次分享，收齐后一起导出或发送")
             case .codex, .claudeCode, .agy:
+                if usingAgentDesk {
+                    return L10n.text("通过 AgentDesk 新开独立会话")
+                }
                 return L10n.format("通过 %@ 粘贴 Markdown 路径", cliTerminalName)
             case .clipboard:
                 return L10n.text("只复制，不自动粘贴")

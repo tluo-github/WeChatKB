@@ -22,6 +22,7 @@ struct EntriesPane: View {
                 compactDetails: true,
                 folderPath: preferences.folderDeliveryPath,
                 cliTerminalName: resolvedCLITerminalName,
+                usingAgentDesk: isAgentDeskActive,
                 customTargetCount: targets.targets.count
             ) { action in
                 switch action {
@@ -71,6 +72,14 @@ struct EntriesPane: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             probe.refresh()
         }
+    }
+
+    private var isAgentDeskAvailable: Bool {
+        DeskCLIRunner().isAvailable
+    }
+
+    private var isAgentDeskActive: Bool {
+        preferences.preferAgentDesk && isAgentDeskAvailable
     }
 
     private var resolvedCLITerminalName: String {
@@ -132,44 +141,70 @@ struct EntriesPane: View {
     }
 
     private var cliSettings: some View {
-        VStack(spacing: 0) {
-            SettingRow(
-                title: L10n.text("目标终端"),
-                detail: L10n.format("当前使用：%@（优先 iTerm2，未安装时回退终端）", resolvedCLITerminalName),
-                alignment: .center
-            ) {
-                Picker(L10n.text("目标终端"), selection: $preferences.cliTerminalBundleIdentifier) {
-                    Text(L10n.text("自动（优先 iTerm2）")).tag("")
-                    ForEach(installedTerminalOptions, id: \.bundleIdentifier) { option in
-                        Text(option.name).tag(option.bundleIdentifier)
+        VStack(alignment: .leading, spacing: Space.m) {
+            if isAgentDeskAvailable {
+                VStack(spacing: 0) {
+                    SettingRow(
+                        title: L10n.text("使用 AgentDesk 新开独立会话"),
+                        detail: L10n.text("转发给 Codex / Claude Code / agy 时自动通过 AgentDesk 新开独立会话，不打断正在进行的工作。"),
+                        alignment: .center
+                    ) {
+                        Toggle(L10n.text("使用 AgentDesk 新开独立会话"), isOn: $preferences.preferAgentDesk)
+                            .toggleStyle(SwitchToggleStyle())
+                            .labelsHidden()
                     }
+                    .padding(Space.m)
                 }
-                .labelsHidden()
-                .frame(width: SettingsControlMetrics.actionWidth)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                        .strokeBorder(Theme.stroke, lineWidth: Stroke.hairline)
+                )
             }
-            .padding(Space.m)
 
-            Rectangle()
-                .fill(Theme.stroke)
-                .frame(height: Stroke.hairline)
-                .padding(.leading, Space.m)
-
-            SettingRow(
-                title: L10n.text("先导出为 Markdown"),
-                detail: L10n.text("转发到 Codex / Claude Code / agy 前先转为标准 Markdown 并粘贴 .md 路径。"),
-                alignment: .center
-            ) {
-                Toggle(L10n.text("先导出为 Markdown"), isOn: $preferences.cliExportMarkdownBeforePaste)
-                    .toggleStyle(SwitchToggleStyle())
+            VStack(spacing: 0) {
+                SettingRow(
+                    title: L10n.text("目标终端"),
+                    detail: L10n.format("当前使用：%@（优先 iTerm2，未安装时回退终端）", resolvedCLITerminalName),
+                    alignment: .center
+                ) {
+                    Picker(L10n.text("目标终端"), selection: $preferences.cliTerminalBundleIdentifier) {
+                        Text(L10n.text("自动（优先 iTerm2）")).tag("")
+                        ForEach(installedTerminalOptions, id: \.bundleIdentifier) { option in
+                            Text(option.name).tag(option.bundleIdentifier)
+                        }
+                    }
                     .labelsHidden()
+                    .frame(width: SettingsControlMetrics.actionWidth)
+                }
+                .padding(Space.m)
+
+                Rectangle()
+                    .fill(Theme.stroke)
+                    .frame(height: Stroke.hairline)
+                    .padding(.leading, Space.m)
+
+                SettingRow(
+                    title: L10n.text("先导出为 Markdown"),
+                    detail: L10n.text("转发到 Codex / Claude Code / agy 前先转为标准 Markdown 并粘贴 .md 路径。"),
+                    alignment: .center
+                ) {
+                    Toggle(L10n.text("先导出为 Markdown"), isOn: $preferences.cliExportMarkdownBeforePaste)
+                        .toggleStyle(SwitchToggleStyle())
+                        .labelsHidden()
+                }
+                .padding(Space.m)
             }
-            .padding(Space.m)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    .strokeBorder(Theme.stroke, lineWidth: Stroke.hairline)
+            )
+
+            if isAgentDeskAvailable {
+                Notice(L10n.text("已检测到本机 AgentDesk：新开独立会话无需辅助功能权限，关闭开关可回退到上方目标终端自动粘贴。"))
+            }
         }
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                .strokeBorder(Theme.stroke, lineWidth: Stroke.hairline)
-        )
     }
 
     private var installedTerminalOptions: [(bundleIdentifier: String, name: String)] {

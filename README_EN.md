@@ -2,7 +2,7 @@
   <img src="shared/Screenshots/app-icon-rounded.png" width="112" alt="WeChatKB app icon" />
   <h1>WeChatKB (微信流)</h1>
   <p>Export WeChat conversations to Markdown or hand them off to the AI CLI you already use.</p>
-  <p><a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.2"><strong>Download v1.0.2</strong></a> · <a href="README.md">简体中文</a> · <a href="README_JA.md">日本語</a></p>
+  <p><a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.3"><strong>Download v1.0.3</strong></a> · <a href="README.md">简体中文</a> · <a href="README_JA.md">日本語</a></p>
 </div>
 
 ## What you can do
@@ -21,11 +21,10 @@ WeChatKB receives conversations you explicitly share. Markdown export works offl
 
 The default export folder is `~/Documents/WeChatKB/`. Each conversation has a Markdown file, an `attachments/` folder, and an `archives/` folder. Using automatic paste requires Accessibility permission.
 
-## What’s new in v1.0.2
+## What’s new in v1.0.3
 
-- The macOS scene picker is wider, with clearer scene summaries and selection states. The scene and target pickers can be dragged, and their content no longer clips.
-- Remove individual chat records or clear all records and their scene bindings from Settings → Scenes. Exported files stay in the knowledge base directory.
-- The Channels video skill handles long titles, caches link resolution, and retries expired cached URLs.
+- **Seamless AgentDesk (`desk-cli`) integration**: When AgentDesk is installed locally, forwarding to Codex, Claude Code, or agy exports Markdown first and automatically opens a dedicated `微信·<chat>` session via `desk-cli start` without interrupting active work or requiring Accessibility permission.
+- **Zero-coupling fallback**: On Macs without AgentDesk (or when turned off in Settings → Entries), WeChatKB falls back cleanly to iTerm2 / Terminal paste; if launching fails, the prompt and path are placed on the clipboard automatically.
 
 <img src="docs/screenshots/05-scene-picker.png" width="360" alt="The redesigned scene picker" />
 
@@ -33,10 +32,10 @@ The default export folder is `~/Documents/WeChatKB/`. Each conversation has a Ma
 
 | Platform | Package |
 | --- | --- |
-| macOS 13+ on Apple Silicon | `WeChatKB-1.0.2-arm64.dmg` or `.zip` |
-| macOS 13+ on Intel | `WeChatKB-1.0.2-x86_64.dmg` or `.zip` |
-| Windows 10/11 x64 | `WeChatKB-1.0.2-win-x64.zip` |
+| macOS 13+ on Apple Silicon | `WeChatKB-1.0.3-arm64.dmg` or `.zip` |
+| macOS 13+ on Intel | `WeChatKB-1.0.3-x86_64.dmg` or `.zip` |
+| Windows 10/11 x64 | `WeChatKB-1.0.3-win-x64.zip` |
 
-The macOS packages are Developer ID signed and Apple notarized. On Windows, extract the portable ZIP to a fixed folder and run `WeChatBridge.Windows.exe`. To add a WeChat share entry, run the included `Register-ShareTarget.ps1` in PowerShell and follow its certificate and registration prompts. [Downloads and SHA-256 checksums](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.2)
+The macOS packages are Developer ID signed and Apple notarized. On Windows, extract the portable ZIP to a fixed folder and run `WeChatBridge.Windows.exe`. To add a WeChat share entry, run the included `Register-ShareTarget.ps1` in PowerShell and follow its certificate and registration prompts. [Downloads and SHA-256 checksums](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.3)
 
 [Build instructions](README.md#从源码构建) · [MIT License](LICENSE) · [Upstream WeChatBridge](https://github.com/freestylefly/WeChatBridge)

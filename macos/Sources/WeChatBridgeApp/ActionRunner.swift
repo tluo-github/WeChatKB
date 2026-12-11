@@ -2,7 +2,7 @@ import AppKit
 import WeChatBridgeCore
 import Foundation
 
-/// Carries out what the user picked in the Share menu.
+/// 执行用户在系统「转发到其他应用」菜单或微信流内选择的投递动作。
 @MainActor
 final class ActionRunner {
     var openEntries: (() -> Void)?
@@ -14,6 +14,7 @@ final class ActionRunner {
     private let preferences: Preferences
     private let sceneCoordinator: SceneCoordinator
     private let skills: SkillLibrary
+    private let deskCLIRunner: DeskCLIRunner
     private let toast = ToastPresenter()
     private let notifier: DeliveryNotifier
     private let picker = TargetPickerPanel()
@@ -26,6 +27,7 @@ final class ActionRunner {
         preferences: Preferences,
         sceneCoordinator: SceneCoordinator,
         skills: SkillLibrary,
+        deskCLIRunner: DeskCLIRunner = DeskCLIRunner(),
         notifier: DeliveryNotifier? = nil
     ) {
         self.model = model
@@ -34,6 +36,7 @@ final class ActionRunner {
         self.preferences = preferences
         self.sceneCoordinator = sceneCoordinator
         self.skills = skills
+        self.deskCLIRunner = deskCLIRunner
         self.notifier = notifier ?? DeliveryNotifier()
     }
 
@@ -84,7 +87,7 @@ final class ActionRunner {
         }
     }
 
-    /// Delivers a multi-batch collection to Markdown folder or a CLI/custom target.
+    /// 交付「分批收集」汇总后的聊天记录到 Markdown 知识库或 CLI/自定义目标。
     func deliverCollection(
         _ arrival: ArrivedBatch,
         scene: WeChatScene?,
@@ -225,8 +228,7 @@ final class ActionRunner {
         )
     }
 
-    /// Exports WeChat archive(s) into `<folder>/<subfolder>/<chatName>/<chatName>.md`
-    /// plus `attachments/` and `archives/`.
+    /// 导出微信聊天记录到 `<folder>/<subfolder>/<chatName>/<chatName>.md` 及 `attachments/`、`archives/`。
     private func deliverToFolder(
         _ arrival: ArrivedBatch,
         context: SceneCoordinator.Selection,
@@ -269,6 +271,10 @@ final class ActionRunner {
 
     func dismissNotice() { toast.dismiss() }
 
+    private func shouldUseAgentDesk(for action: ShareAction, target: ForwardTarget?) -> Bool {
+        target == nil && action.isCLIAgent && preferences.preferAgentDesk && deskCLIRunner.isAvailable
+    }
+
     private func resolveBundleIdentifier(for action: ShareAction, target: ForwardTarget?) -> String? {
         if let target { return target.bundleIdentifier }
         if action.isCLIAgent {
@@ -284,6 +290,135 @@ final class ActionRunner {
         action.isCLIAgent && preferences.cliExportMarkdownBeforePaste
     }
 
+    private func exportMarkdownIfNeeded(
+        for arrival: ArrivedBatch,
+        context: SceneCoordinator.Selection,
+        pasteURLsOverride: [URL]?
+    ) -> [URL] {
+        var pasteURLs = pasteURLsOverride ?? arrival.urls
+        if pasteURLsOverride == nil,
+           arrival.action.isCLIAgent,
+           preferences.cliExportMarkdownBeforePaste {
+            if let notes = try? KnowledgeDelivery.deliver(
+                urls: arrival.urls,
+                folderPath: preferences.folderDeliveryPath,
+                subfolder: preferences.folderDeliverySubfolder,
+                chatName: context.groupName,
+                sceneName: context.scene?.name
+            ), !notes.isEmpty {
+                pasteURLs = notes
+            }
+        }
+        return pasteURLs
+    }
+
+    private func renderScenePrompt(
+        scene: WeChatScene?,
+        agent: AgentID?,
+        context: SceneCoordinator.Selection
+    ) -> String? {
+        scene.flatMap { scene -> String? in
+            if let agent, !scene.compatibleAgents.contains(agent) {
+                return nil
+            }
+            return ScenePrompt.render(
+                scene: scene,
+                previousSummaryAt: context.previousSummaryAt,
+                currentEnd: context.insights.end,
+                skills: scene.effectiveSkillIDs.isEmpty
+                    ? nil
+                    : skills.promptContext(agent: agent)
+            )
+        }
+    }
+
+    /// 隐形引擎模式：直接通过 `desk-cli start` 在 AgentDesk 中新开独立 AI 会话，不打断正在进行的工作。
+    private func deliverViaDeskNewSession(
+        _ arrival: ArrivedBatch,
+        agent: AgentID,
+        context: SceneCoordinator.Selection,
+        pasteURLsOverride: [URL]?
+    ) async {
+        let pasteURLs = exportMarkdownIfNeeded(
+            for: arrival,
+            context: context,
+            pasteURLsOverride: pasteURLsOverride
+        )
+        let scenePrompt = renderScenePrompt(
+            scene: context.scene,
+            agent: agent,
+            context: context
+        )
+        let fallbackPlan = PastePlan.make(
+            urls: pasteURLs,
+            pathOnly: true,
+            prompt: scenePrompt
+        )
+        let attachmentDirs = DeskCLIBridge.attachmentDirectories(for: pasteURLs)
+        let payload = DeskCLIBridge.buildPayload(
+            prompt: scenePrompt,
+            fileURLs: pasteURLs,
+            attachmentDirectories: attachmentDirs
+        )
+        let workingDir = DeskCLIBridge.workingDirectory(
+            for: pasteURLs,
+            fallbackFolderPath: preferences.folderDeliveryPath
+        )
+        let displayName = DeskCLIBridge.sessionDisplayName(chatName: context.groupName)
+
+        let evaluation = await deskCLIRunner.startSession(
+            agent: agent,
+            projectPath: workingDir,
+            displayName: displayName,
+            openingTask: payload,
+            focusAfterStart: true
+        )
+
+        if evaluation.succeeded {
+            let startedName = evaluation.result?.displayName ?? displayName
+            model.recordDelivery(
+                urls: arrival.urls,
+                action: arrival.action,
+                targetName: startedName
+            )
+            sceneCoordinator.advance(context)
+            await notifier.notifyStartedSession(name: startedName)
+            let missing = missingSkills(for: context.scene, agent: agent)
+            if !missing.isEmpty {
+                let names = missing.joined(separator: "、")
+                toast.show(
+                    L10n.format("场景「%@」引用的技能不可用：%@", context.scene?.name ?? "", names),
+                    symbol: "puzzlepiece.extension.fill",
+                    tone: .warning,
+                    action: ToastPresenter.Action(title: L10n.text("查看技能")) { [weak self] in
+                        self?.openSkills?()
+                    }
+                )
+            } else {
+                toast.show(
+                    L10n.format("已在 AgentDesk 新开 %@", startedName),
+                    symbol: "checkmark.circle.fill",
+                    tone: .positive
+                )
+            }
+            return
+        }
+
+        let failureMessage: String
+        if let detail = evaluation.message, !detail.isEmpty {
+            failureMessage = L10n.format("在 AgentDesk 新开会话失败：%@（内容已放到剪贴板，可手动按 ⌘V 粘贴）", detail)
+        } else {
+            failureMessage = L10n.text("在 AgentDesk 新开会话失败（内容已放到剪贴板，可手动按 ⌘V 粘贴）。")
+        }
+        fallBack(
+            arrival,
+            message: failureMessage,
+            plan: fallbackPlan,
+            targetNameOverride: displayName
+        )
+        await notifier.notifyDeliveryFailed(targetName: displayName, detail: evaluation.message)
+    }
+
     private func forward(
         _ arrival: ArrivedBatch,
         context: SceneCoordinator.Selection,
@@ -291,6 +426,17 @@ final class ActionRunner {
     ) async {
         let action = arrival.action
         let target = arrival.target
+
+        if shouldUseAgentDesk(for: action, target: target),
+           let agent = AgentID.matching(action) {
+            await deliverViaDeskNewSession(
+                arrival,
+                agent: agent,
+                context: context,
+                pasteURLsOverride: pasteURLsOverride
+            )
+            return
+        }
 
         guard let bundleIdentifier = resolveBundleIdentifier(for: action, target: target) else {
             fallBack(arrival, message: L10n.text("这条转发没有指定目标 App。"))
@@ -308,35 +454,18 @@ final class ActionRunner {
         let configuredPathOnly = targets.pastesPathOnly(for: bundleIdentifier) ?? target?.pastesPathOnly ?? isTerminal
         let pathOnly = configuredPathOnly || isTerminal
 
-        var pasteURLs = pasteURLsOverride ?? arrival.urls
-        if pasteURLsOverride == nil,
-           action.isCLIAgent,
-           preferences.cliExportMarkdownBeforePaste {
-            if let notes = try? KnowledgeDelivery.deliver(
-                urls: arrival.urls,
-                folderPath: preferences.folderDeliveryPath,
-                subfolder: preferences.folderDeliverySubfolder,
-                chatName: context.groupName,
-                sceneName: context.scene?.name
-            ), !notes.isEmpty {
-                pasteURLs = notes
-            }
-        }
+        let pasteURLs = exportMarkdownIfNeeded(
+            for: arrival,
+            context: context,
+            pasteURLsOverride: pasteURLsOverride
+        )
 
         let agent = AgentID.matching(action) ?? AgentID.matching(bundleIdentifier: bundleIdentifier)
-        let scenePrompt: String? = context.scene.flatMap { scene -> String? in
-            if let agent, !scene.compatibleAgents.contains(agent) {
-                return nil
-            }
-            return ScenePrompt.render(
-                scene: scene,
-                previousSummaryAt: context.previousSummaryAt,
-                currentEnd: context.insights.end,
-                skills: scene.effectiveSkillIDs.isEmpty
-                    ? nil
-                    : skills.promptContext(agent: agent)
-            )
-        }
+        let scenePrompt = renderScenePrompt(
+            scene: context.scene,
+            agent: agent,
+            context: context
+        )
         let plan = PastePlan.make(
             urls: pasteURLs,
             pathOnly: pathOnly,
@@ -346,9 +475,6 @@ final class ActionRunner {
 
         authorization.refresh()
         guard authorization.isTrusted else {
-            // Even without Accessibility permission for automatic ⌘V, still
-            // bring the target app (e.g. iTerm2) to the front so the user sees
-            // an immediate effect and only needs to press ⌘V.
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = true
             configuration.addsToRecentItems = false
@@ -423,10 +549,11 @@ final class ActionRunner {
         _ arrival: ArrivedBatch,
         message: String,
         action: ToastPresenter.Action? = nil,
-        plan: [PastePayload]? = nil
+        plan: [PastePayload]? = nil,
+        targetNameOverride: String? = nil
     ) {
         writePasteboard(plan ?? [.files(arrival.urls)])
-        model.recordFailure(message, urls: arrival.urls, targetName: arrival.target?.displayName)
+        model.recordFailure(message, urls: arrival.urls, targetName: targetNameOverride ?? arrival.target?.displayName)
         toast.show(message, symbol: "exclamationmark.triangle.fill", tone: .warning, action: action)
     }
 }

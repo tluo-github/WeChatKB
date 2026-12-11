@@ -208,7 +208,7 @@ final class ToastHostingView<Content: View>: NSHostingView<Content> {
 
 struct ToastView: View {
     enum Tone {
-        case neutral, warning
+        case neutral, warning, positive
     }
 
     let message: String
@@ -265,6 +265,7 @@ struct ToastView: View {
         switch tone {
         case .neutral: return .secondary
         case .warning: return Palette.warning
+        case .positive: return Theme.brandPrimary
         }
     }
 
@@ -274,6 +275,7 @@ struct ToastView: View {
         switch tone {
         case .neutral: return Theme.ink
         case .warning: return Palette.warning
+        case .positive: return Theme.brandPrimary
         }
     }
 }

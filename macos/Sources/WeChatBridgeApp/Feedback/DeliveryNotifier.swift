@@ -19,6 +19,7 @@ extension UNUserNotificationCenter: DeliveryNotificationCenter {}
 final class DeliveryNotifier: NSObject, UNUserNotificationCenterDelegate {
     nonisolated static let folderCategoryIdentifier = "folderDelivery"
     nonisolated static let revealActionIdentifier = "revealInFinder"
+    nonisolated static let deskDeliveryCategoryIdentifier = "deskDelivery"
 
     private nonisolated static let revealPathsKey = "revealPaths"
 
@@ -37,12 +38,39 @@ final class DeliveryNotifier: NSObject, UNUserNotificationCenterDelegate {
     func notify(savedTo folderName: String, revealing notes: [URL]) async {
         await add(
             title: L10n.format("已导出 Markdown 到 %@", folderName),
+            body: nil,
             category: Self.folderCategoryIdentifier,
             userInfo: Self.userInfo(forRevealing: notes)
         )
     }
 
-    private func add(title: String, category: String, userInfo: [AnyHashable: Any]) async {
+    /// 通知用户已在 AgentDesk 新开独立 AI 会话。
+    func notifyStartedSession(name: String) async {
+        await add(
+            title: L10n.format("已在 AgentDesk 新开 %@", name),
+            body: nil,
+            category: Self.deskDeliveryCategoryIdentifier,
+            userInfo: [:]
+        )
+    }
+
+    /// 通知用户 AgentDesk 启动失败，并提示已写入剪贴板兜底。
+    func notifyDeliveryFailed(targetName: String, detail: String?) async {
+        let body: String
+        if let detail, !detail.isEmpty {
+            body = L10n.format("%@（内容已放到剪贴板，可手动按 ⌘V 粘贴）", detail)
+        } else {
+            body = L10n.text("内容已放到剪贴板，可手动按 ⌘V 粘贴。")
+        }
+        await add(
+            title: L10n.format("发给 %@ 失败", targetName),
+            body: body,
+            category: Self.deskDeliveryCategoryIdentifier,
+            userInfo: [:]
+        )
+    }
+
+    private func add(title: String, body: String?, category: String, userInfo: [AnyHashable: Any]) async {
         configure()
 
         let center = self.center
@@ -50,6 +78,9 @@ final class DeliveryNotifier: NSObject, UNUserNotificationCenterDelegate {
 
         let content = UNMutableNotificationContent()
         content.title = title
+        if let body, !body.isEmpty {
+            content.body = body
+        }
         content.categoryIdentifier = category
         content.userInfo = userInfo
         try? await center.add(

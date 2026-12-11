@@ -583,3 +583,18 @@
 "将移除列表中的所有群聊记录及场景绑定，不会影响已导出的 Markdown 文件。" = "This removes all chat records and scene bindings from this list without touching exported Markdown files.";
 "已清空所有群聊记录。" = "All group records cleared.";
 "移除此记录" = "Remove Record";
+
+/* AgentDesk desk-cli */
+"%@（内容已放到剪贴板，可手动按 ⌘V 粘贴）" = "%@ (copied to clipboard — press ⌘V to paste manually)";
+"使用 AgentDesk 新开独立会话" = "Start Dedicated Sessions via AgentDesk";
+"内容已放到剪贴板，可手动按 ⌘V 粘贴。" = "Copied to clipboard. Press ⌘V to paste manually.";
+"发给 %@ 失败" = "Failed to send to %@";
+"在 AgentDesk 新开会话失败（内容已放到剪贴板，可手动按 ⌘V 粘贴）。" = "Failed to start a new AgentDesk session (copied to clipboard — press ⌘V to paste manually).";
+"在 AgentDesk 新开会话失败：%@（内容已放到剪贴板，可手动按 ⌘V 粘贴）" = "Failed to start a new AgentDesk session: %@ (copied to clipboard — press ⌘V to paste manually)";
+"已在 AgentDesk 新开 %@" = "Started %@ in AgentDesk";
+"已检测到本机 AgentDesk：新开独立会话无需辅助功能权限，关闭开关可回退到上方目标终端自动粘贴。" = "AgentDesk detected: starting dedicated sessions does not require Accessibility permission. Turn this off to fall back to pasting into the terminal above.";
+"未找到 AgentDesk 命令行工具（desk-cli）。" = "AgentDesk CLI (desk-cli) was not found.";
+"调用 AgentDesk（desk-cli）超时（%d 秒）。" = "AgentDesk (desk-cli) timed out after %d seconds.";
+"转发给 Codex / Claude Code / agy 时自动通过 AgentDesk 新开独立会话，不打断正在进行的工作。" = "Automatically starts a dedicated AgentDesk session when forwarding to Codex, Claude Code, or agy without interrupting active work.";
+"通过 AgentDesk 新开独立会话" = "Starts dedicated session via AgentDesk";
+"通过 AgentDesk 新开独立会话时不需要辅助功能权限；首次使用会触发系统「微信流想控制 iTerm2」的自动化授权。" = "Starting dedicated sessions via AgentDesk does not require Accessibility permission. On first use, macOS will ask for Automation permission to control iTerm2.";
