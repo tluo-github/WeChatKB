@@ -18,7 +18,7 @@ final class CollectionAppTests: XCTestCase {
         let destination = root.appendingPathComponent("Notes")
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         prefs.folderDeliveryPath = destination.path
-        prefs.folderDeliverySubfolder = "WeChatKB"
+        prefs.folderDeliverySubfolder = "微信流"
         let first = try share(in: model.inbox!, action: .collect)
         let second = try share(in: model.inbox!, action: .collect)
         model.reload()
@@ -33,7 +33,7 @@ final class CollectionAppTests: XCTestCase {
             }
         }
         XCTAssertTrue(succeeded, "Successful writes must be recognized even within the same second")
-        let kbRoot = destination.appendingPathComponent("WeChatKB")
+        let kbRoot = destination.appendingPathComponent("微信流")
         let folders = try FileManager.default.contentsOfDirectory(atPath: kbRoot.path)
         XCTAssertEqual(Set(folders), ["研发群", "客户群"])
         for name in ["研发群", "客户群"] {
@@ -58,7 +58,7 @@ final class CollectionAppTests: XCTestCase {
         let destination = root.appendingPathComponent("Notes")
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         prefs.folderDeliveryPath = destination.path
-        prefs.folderDeliverySubfolder = "WeChatKB"
+        prefs.folderDeliverySubfolder = "微信流"
         let first = try share(in: model.inbox!, action: .collect)
         let second = try share(in: model.inbox!, action: .collect, messageCount: 86)
         model.reload()
@@ -73,7 +73,7 @@ final class CollectionAppTests: XCTestCase {
             }
         }
         XCTAssertTrue(succeeded)
-        let chatDir = destination.appendingPathComponent("WeChatKB/产品讨论群")
+        let chatDir = destination.appendingPathComponent("微信流/产品讨论群")
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: chatDir.path).filter { $0.hasSuffix(".md") }, ["产品讨论群.md"])
         let text = try String(contentsOf: chatDir.appendingPathComponent("产品讨论群.md"), encoding: .utf8)
         XCTAssertTrue(text.contains("messages: 101"))

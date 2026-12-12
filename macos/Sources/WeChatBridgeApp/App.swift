@@ -112,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// on the launch where it does the most damage.
     override init() {
         let preferences = Preferences()
+        preferences.migrateExportFolderIfNeeded(onlyIfLegacyNameSaved: true)
         self.preferences = preferences
         model = AppModel(preferences: preferences)
         super.init()

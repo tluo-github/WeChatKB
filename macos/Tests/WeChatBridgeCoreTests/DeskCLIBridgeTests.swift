@@ -5,20 +5,20 @@ import Testing
 struct DeskCLIBridgeTests {
     @Test("工作目录与会话显示名计算")
     func workingDirectoryAndDisplayName() {
-        let md1 = URL(fileURLWithPath: "/Users/luotao/Documents/WeChatKB/产品讨论群/产品讨论群.md")
-        let md2 = URL(fileURLWithPath: "/Users/luotao/Documents/WeChatKB/另一个群/另一个群.md")
+        let md1 = URL(fileURLWithPath: "/Users/luotao/Documents/微信流/产品讨论群/产品讨论群.md")
+        let md2 = URL(fileURLWithPath: "/Users/luotao/Documents/微信流/另一个群/另一个群.md")
 
         #expect(
-            DeskCLIBridge.workingDirectory(for: [md1], fallbackFolderPath: "/Users/luotao/Documents/WeChatKB")
-                == "/Users/luotao/Documents/WeChatKB/产品讨论群"
+            DeskCLIBridge.workingDirectory(for: [md1], fallbackFolderPath: "/Users/luotao/Documents/微信流")
+                == "/Users/luotao/Documents/微信流/产品讨论群"
         )
         #expect(
-            DeskCLIBridge.workingDirectory(for: [md1, md2], fallbackFolderPath: "/Users/luotao/Documents/WeChatKB")
-                == "/Users/luotao/Documents/WeChatKB"
+            DeskCLIBridge.workingDirectory(for: [md1, md2], fallbackFolderPath: "/Users/luotao/Documents/微信流")
+                == "/Users/luotao/Documents/微信流"
         )
         #expect(
-            DeskCLIBridge.workingDirectory(for: [URL(fileURLWithPath: "/tmp/a.zip")], fallbackFolderPath: "/Users/luotao/Documents/WeChatKB")
-                == "/Users/luotao/Documents/WeChatKB"
+            DeskCLIBridge.workingDirectory(for: [URL(fileURLWithPath: "/tmp/a.zip")], fallbackFolderPath: "/Users/luotao/Documents/微信流")
+                == "/Users/luotao/Documents/微信流"
         )
 
         #expect(DeskCLIBridge.sessionDisplayName(chatName: "产品讨论群") == "微信·产品讨论群")
@@ -28,7 +28,7 @@ struct DeskCLIBridgeTests {
 
     @Test("拼装 payload、start 与 focus 参数时完整保留特殊路径字符")
     func specialCharactersInPathsAndArguments() {
-        let trickyDir = "/Users/luotao/Documents/WeChatKB/群聊（测试）  O'Neil's  笔记"
+        let trickyDir = "/Users/luotao/Documents/微信流/群聊（测试）  O'Neil's  笔记"
         let mdURL = URL(fileURLWithPath: "\(trickyDir)/2026  群聊'摘要'（全角）.md")
         let attachURL = URL(fileURLWithPath: "\(trickyDir)/attachments", isDirectory: true)
 
@@ -72,7 +72,7 @@ struct DeskCLIBridgeTests {
           "id": "codex-chat",
           "name": "微信·产品群",
           "tool": "codex",
-          "path": "/Users/luotao/Documents/WeChatKB/产品群",
+          "path": "/Users/luotao/Documents/微信流/产品群",
           "sessionId": "UUID-1"
         }
         """

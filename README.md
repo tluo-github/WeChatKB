@@ -4,7 +4,7 @@
   <p><strong>把微信聊天记录导出成 Markdown，或交给你正在用的 AI CLI</strong></p>
   <p>在微信里多选消息并合并转发。微信流会按聊天名归档，保留图片和附件，也能把 Markdown 路径和场景提示词送到 Codex、Claude Code 或 agy 所在的终端。</p>
   <p>
-    <a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.3"><strong>下载 v1.0.3</strong></a> ·
+    <a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.4"><strong>下载 v1.0.4</strong></a> ·
     <a href="#界面预览">界面预览</a> ·
     <a href="#导出目录结构">目录结构</a> ·
     <a href="README_EN.md">English</a> ·
@@ -14,11 +14,16 @@
 
 ## 三步开始
 
-1. 在 [GitHub Releases](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.3) 下载对应架构的 DMG，把「微信流」拖入「应用程序」。
+1. 在 [GitHub Releases](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.4) 下载对应架构的 DMG，把「微信流」拖入「应用程序」。
 2. 打开微信流，在「设置 → 入口」启用需要的入口，例如「导出 Markdown」或「发给 Codex」。
 3. 在 macOS 微信（4.1.13 或以上）中多选消息 →「合并转发」→「转发到其他应用」，选择你刚启用的入口。
 
 一次选不完时，用「分批收集到微信流」分批添加，每批最多 100 条。收齐后可以一次合并、去重，再导出 Markdown 或发给 CLI。
+
+## v1.0.4 更新
+
+- **导出文件夹改名为「微信流」**：默认目录从 `~/Documents/WeChatKB/` 改为 `~/Documents/微信流/`，和 App 同名，在访达里一眼就能认出来。
+- **老用户自动搬家，不丢数据**：升级后第一次导出时，如果你用的是默认位置，原来的 `WeChatKB` 文件夹会整体改名为 `微信流`，并在原处留一个同名替身（软链接），以前复制过的路径照样能打开。自定义过目录或子文件夹的用户不受影响；两个文件夹同时存在时不搬也不合并，继续写入原来的文件夹。
 
 ## v1.0.3 更新
 
@@ -64,10 +69,10 @@
 
 ## 导出目录结构
 
-默认写入 `~/Documents/WeChatKB/`。可以在「设置 → 入口 → 导出 Markdown」修改目录。
+默认写入 `~/Documents/微信流/`（1.0.3 及更早版本是 `~/Documents/WeChatKB/`，升级后自动迁移）。可以在「设置 → 入口 → 导出 Markdown」修改目录。
 
 ```text
-WeChatKB/
+微信流/
 └── 产品讨论群/
     ├── 产品讨论群.md    # 带 YAML frontmatter，重复导出时合并去重
     ├── attachments/    # 图片、PDF、视频与其他附件
@@ -78,13 +83,13 @@ Markdown 用相对路径引用附件，可以把整份目录搬到其他 Markdow
 
 ## 下载与安装
 
-| 平台 | v1.0.3 安装包 |
+| 平台 | v1.0.4 安装包 |
 | --- | --- |
-| **macOS 13+ · Apple Silicon（M 系列）** | `WeChatKB-1.0.3-arm64.dmg` 或 `.zip` |
-| **macOS 13+ · Intel** | `WeChatKB-1.0.3-x86_64.dmg` 或 `.zip` |
-| **Windows 10/11 · x64** | `WeChatKB-1.0.3-win-x64.zip` |
+| **macOS 13+ · Apple Silicon（M 系列）** | `WeChatKB-1.0.4-arm64.dmg` 或 `.zip` |
+| **macOS 13+ · Intel** | `WeChatKB-1.0.4-x86_64.dmg` 或 `.zip` |
+| **Windows 10/11 · x64** | `WeChatKB-1.0.4-win-x64.zip` |
 
-macOS 安装包使用 Developer ID 签名并通过 Apple 公证。Windows 便携包解压后运行 `WeChatBridge.Windows.exe`。需要微信分享入口时，在固定解压目录用 PowerShell 运行 `Register-ShareTarget.ps1`，按提示导入随包附带的证书并完成注册。[下载及 SHA-256 校验文件](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.3)
+macOS 安装包使用 Developer ID 签名并通过 Apple 公证。Windows 便携包解压后运行 `WeChatBridge.Windows.exe`。需要微信分享入口时，在固定解压目录用 PowerShell 运行 `Register-ShareTarget.ps1`，按提示导入随包附带的证书并完成注册。[下载及 SHA-256 校验文件](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.4)
 
 ## 从源码构建
 
@@ -96,7 +101,7 @@ cd WeChatKB/macos
 swift test
 swift Scripts/check-localizations.swift
 Scripts/check-release-config.sh
-BUILD_NUMBER=4 CONFIG=release Scripts/make-app.sh
+BUILD_NUMBER=5 CONFIG=release Scripts/make-app.sh
 Scripts/make-dmg.sh "dist/微信流.app" "dist/WeChatKB-macOS13-Universal.dmg"
 ```
 

@@ -2,7 +2,7 @@
   <img src="shared/Screenshots/app-icon-rounded.png" width="112" alt="WeChatKB のアプリアイコン" />
   <h1>WeChatKB（微信流）</h1>
   <p>WeChat のチャットを Markdown に書き出し、普段使っている AI CLI に渡せます。</p>
-  <p><a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.3"><strong>v1.0.3 をダウンロード</strong></a> · <a href="README.md">简体中文</a> · <a href="README_EN.md">English</a></p>
+  <p><a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.4"><strong>v1.0.4 をダウンロード</strong></a> · <a href="README.md">简体中文</a> · <a href="README_EN.md">English</a></p>
 </div>
 
 ## 主な機能
@@ -19,7 +19,12 @@ WeChatKB は、ユーザーが共有した会話を受け取ります。Markdown
 2. アプリの設定を開き、共有メニューに表示したい項目を有効にします。
 3. macOS 版 WeChat 4.1.13 以降でメッセージを複数選択し、まとめて転送してから「他のアプリに転送」で微信流の項目を選びます。
 
-既定の保存先は `~/Documents/WeChatKB/` です。チャットごとのフォルダーに Markdown ファイル、`attachments/`、`archives/` を作成します。自動貼り付けにはアクセシビリティ権限が必要です。
+既定の保存先は `~/Documents/微信流/` です（v1.0.3 以前は `~/Documents/WeChatKB/`、自動で移行されます）。チャットごとのフォルダーに Markdown ファイル、`attachments/`、`archives/` を作成します。自動貼り付けにはアクセシビリティ権限が必要です。
+
+## v1.0.4 の変更点
+
+- **保存先フォルダー名を「微信流」に変更**：既定の保存先が `~/Documents/WeChatKB/` から `~/Documents/微信流/` になり、アプリ名と同じになりました。
+- **既存データは自動で移動**：アップデート後の最初の書き出し時に、既定の `WeChatKB` フォルダーを `微信流` に名前変更し、旧名にはリンクを残すため、以前コピーしたパスもそのまま開けます。独自のフォルダーは変更せず、両方のフォルダーがある場合は移動も統合もしません。
 
 ## v1.0.3 の変更点
 
@@ -32,10 +37,10 @@ WeChatKB は、ユーザーが共有した会話を受け取ります。Markdown
 
 | プラットフォーム | パッケージ |
 | --- | --- |
-| macOS 13 以降、Apple Silicon | `WeChatKB-1.0.3-arm64.dmg` または `.zip` |
-| macOS 13 以降、Intel | `WeChatKB-1.0.3-x86_64.dmg` または `.zip` |
-| Windows 10/11 x64 | `WeChatKB-1.0.3-win-x64.zip` |
+| macOS 13 以降、Apple Silicon | `WeChatKB-1.0.4-arm64.dmg` または `.zip` |
+| macOS 13 以降、Intel | `WeChatKB-1.0.4-x86_64.dmg` または `.zip` |
+| Windows 10/11 x64 | `WeChatKB-1.0.4-win-x64.zip` |
 
-macOS 版は Developer ID で署名され、Apple の公証を受けています。Windows 版は ZIP を固定フォルダーに展開して `WeChatBridge.Windows.exe` を起動します。WeChat の共有メニューを使う場合は、付属の `Register-ShareTarget.ps1` を PowerShell で実行し、証明書と共有先の登録手順に従ってください。 [ダウンロードと SHA-256 チェックサム](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.3)
+macOS 版は Developer ID で署名され、Apple の公証を受けています。Windows 版は ZIP を固定フォルダーに展開して `WeChatBridge.Windows.exe` を起動します。WeChat の共有メニューを使う場合は、付属の `Register-ShareTarget.ps1` を PowerShell で実行し、証明書と共有先の登録手順に従ってください。 [ダウンロードと SHA-256 チェックサム](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.4)
 
 [ビルド手順](README.md#从源码构建) · [MIT ライセンス](LICENSE) · [元のプロジェクト WeChatBridge](https://github.com/freestylefly/WeChatBridge)

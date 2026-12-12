@@ -26,6 +26,7 @@ final class Preferences: ObservableObject {
         static let cliTerminalBundleIdentifier = "com.wechatkb.cliTerminalBundleIdentifier"
         static let cliExportMarkdownBeforePaste = "com.wechatkb.cliExportMarkdownBeforePaste"
         static let preferAgentDesk = "com.wechatkb.preferAgentDesk.v1"
+        static let exportFolderMigrated = "com.wechatkb.exportFolderMigrated.v1"
     }
 
     static let defaultHistoryRetentionDays = 7
@@ -38,7 +39,9 @@ final class Preferences: ObservableObject {
             .path
     }
 
-    static let defaultFolderDeliverySubfolder = "WeChatKB"
+    /// Matches the app's name so people recognise the folder in Finder.
+    /// Until 1.0.3 it was `WeChatKB`; see `migrateExportFolderIfNeeded()`.
+    static let defaultFolderDeliverySubfolder = ExportFolderMigration.currentSubfolder
 
     private let defaults: UserDefaults
 
@@ -123,6 +126,34 @@ final class Preferences: ObservableObject {
     /// Subfolder inside `folderDeliveryPath` (empty writes directly under `folderDeliveryPath`).
     @Published var folderDeliverySubfolder: String {
         didSet { defaults.set(folderDeliverySubfolder, forKey: Key.folderDeliverySubfolder) }
+    }
+
+    /// Moves `~/Documents/WeChatKB/` to `~/Documents/微信流/` (leaving a link
+    /// behind) and points the preference at it. Only the default location is
+    /// ever touched; see `ExportFolderMigration` for the rules.
+    ///
+    /// Called right before an export, when the app is about to write into
+    /// Documents anyway, so a new user is never asked for Documents access
+    /// just for launching the app. `onlyIfLegacyNameSaved` lets launch run it
+    /// early for people who have explicitly saved the old name, so 设置 shows
+    /// the new folder straight away.
+    func migrateExportFolderIfNeeded(onlyIfLegacyNameSaved: Bool = false) {
+        guard !defaults.bool(forKey: Key.exportFolderMigrated) else { return }
+        let storedSubfolder = defaults.string(forKey: Key.folderDeliverySubfolder)
+        if onlyIfLegacyNameSaved, storedSubfolder != ExportFolderMigration.legacySubfolder { return }
+        let result = ExportFolderMigration.migrate(
+            storedSubfolder: storedSubfolder,
+            storedRoot: defaults.string(forKey: Key.folderDeliveryPath),
+            defaultRoot: Self.defaultFolderDeliveryPath
+        )
+        if storedSubfolder != result.subfolder {
+            folderDeliverySubfolder = result.subfolder
+        }
+        // Both folders present (or a failed rename): try again next time, in
+        // case the user tidies up; every other outcome is final.
+        if result.outcome != .keptLegacy {
+            defaults.set(true, forKey: Key.exportFolderMigrated)
+        }
     }
 
     /// Explicit terminal/app bundle identifier for Codex / Claude Code / agy.

@@ -134,6 +134,7 @@ final class ActionRunner {
                 }
             } else if arrival.action.isCLIAgent,
                       self.shouldExportMarkdownForCLI(action: arrival.action, target: arrival.target) {
+                self.preferences.migrateExportFolderIfNeeded()
                 var exportedNotes: [URL] = []
                 for conversation in conversations {
                     if let notes = try? KnowledgeDelivery.deliver(
@@ -235,6 +236,7 @@ final class ActionRunner {
         folderPathOverride: String? = nil,
         subfolderOverride: String? = nil
     ) async {
+        if folderPathOverride == nil { preferences.migrateExportFolderIfNeeded() }
         let folderPath = folderPathOverride ?? preferences.folderDeliveryPath
         let subfolder = subfolderOverride ?? preferences.folderDeliverySubfolder
         do {
@@ -299,6 +301,7 @@ final class ActionRunner {
         if pasteURLsOverride == nil,
            arrival.action.isCLIAgent,
            preferences.cliExportMarkdownBeforePaste {
+            preferences.migrateExportFolderIfNeeded()
             if let notes = try? KnowledgeDelivery.deliver(
                 urls: arrival.urls,
                 folderPath: preferences.folderDeliveryPath,
