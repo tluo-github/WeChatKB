@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import WeChatBridgeCore
 
-/// 负责探测与静默调用本机 AgentDesk 的 `desk-cli`（`~/.agent-desk/bin/desk-cli`）。
+/// 负责探测与静默调用本机海印的 `desk-cli`（`~/.agent-desk/bin/desk-cli`）。
 final class DeskCLIRunner: Sendable {
     struct ProcessOutput: Sendable {
         let exitCode: Int32
@@ -41,7 +41,7 @@ final class DeskCLIRunner: Sendable {
         fileExists(executableURL)
     }
 
-    /// 通过 `desk-cli start` 在 AgentDesk 中新开一个独立 AI 会话；
+    /// 通过 `desk-cli start` 在海印中新开一个独立 AI 会话；
     /// 若当时 iTerm2 未运行，会自动拉起 iTerm2 并重试一次；开好后自动把新分屏切到前台。
     func startSession(
         agent: AgentID,
@@ -54,7 +54,7 @@ final class DeskCLIRunner: Sendable {
         guard isAvailable else {
             return DeskStartEvaluation(
                 succeeded: false,
-                message: L10n.text("未找到 AgentDesk 命令行工具（desk-cli）。")
+                message: L10n.text("未找到海印命令行工具（desk-cli）。")
             )
         }
         let arguments = DeskCLIBridge.startArguments(
@@ -76,7 +76,7 @@ final class DeskCLIRunner: Sendable {
         return evaluation
     }
 
-    /// 切到 AgentDesk 管理的指定分屏并把 iTerm2 提到前台（尽力而为，不阻断主流程）。
+    /// 切到海印管理的指定分屏并把 iTerm2 提到前台（尽力而为，不阻断主流程）。
     func focus(target: String, timeout: TimeInterval = 10) async {
         guard isAvailable, !target.isEmpty else { return }
         let executable = executableURL
@@ -153,7 +153,7 @@ final class DeskCLIRunner: Sendable {
         var errorDescription: String? {
             switch self {
             case .timedOut(let seconds):
-                return L10n.format("调用 AgentDesk（desk-cli）超时（%d 秒）。", Int(seconds))
+                return L10n.format("调用海印（desk-cli）超时（%d 秒）。", Int(seconds))
             }
         }
     }

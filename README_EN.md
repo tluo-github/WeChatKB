@@ -28,8 +28,8 @@ The default export folder is `~/Documents/微信流/` (`~/Documents/WeChatKB/` u
 
 ## What’s new in v1.0.3
 
-- **Seamless AgentDesk (`desk-cli`) integration**: When AgentDesk is installed locally, forwarding to Codex, Claude Code, or agy exports Markdown first and automatically opens a dedicated `微信·<chat>` session via `desk-cli start` without interrupting active work or requiring Accessibility permission.
-- **Zero-coupling fallback**: On Macs without AgentDesk (or when turned off in Settings → Entries), WeChatKB falls back cleanly to iTerm2 / Terminal paste; if launching fails, the prompt and path are placed on the clipboard automatically.
+- **Seamless Haiyin (`desk-cli`) integration**: When Haiyin is installed locally, forwarding to Codex, Claude Code, or agy exports Markdown first and automatically opens a dedicated `微信·<chat>` session via `desk-cli start` without interrupting active work or requiring Accessibility permission.
+- **Zero-coupling fallback**: On Macs without Haiyin (or when turned off in Settings → Entries), WeChatKB falls back cleanly to iTerm2 / Terminal paste; if launching fails, the prompt and path are placed on the clipboard automatically.
 
 <img src="docs/screenshots/05-scene-picker.png" width="360" alt="The redesigned scene picker" />
 

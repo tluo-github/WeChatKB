@@ -44,17 +44,17 @@ final class DeliveryNotifier: NSObject, UNUserNotificationCenterDelegate {
         )
     }
 
-    /// 通知用户已在 AgentDesk 新开独立 AI 会话。
+    /// 通知用户已在海印新开独立 AI 会话。
     func notifyStartedSession(name: String) async {
         await add(
-            title: L10n.format("已在 AgentDesk 新开 %@", name),
+            title: L10n.format("已在海印新开 %@", name),
             body: nil,
             category: Self.deskDeliveryCategoryIdentifier,
             userInfo: [:]
         )
     }
 
-    /// 通知用户 AgentDesk 启动失败，并提示已写入剪贴板兜底。
+    /// 通知用户海印启动失败，并提示已写入剪贴板兜底。
     func notifyDeliveryFailed(targetName: String, detail: String?) async {
         let body: String
         if let detail, !detail.isEmpty {

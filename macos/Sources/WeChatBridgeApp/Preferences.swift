@@ -169,7 +169,7 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(cliExportMarkdownBeforePaste, forKey: Key.cliExportMarkdownBeforePaste) }
     }
 
-    /// 检测到本机 AgentDesk（`~/.agent-desk/bin/desk-cli`）时，静默通过 AgentDesk 新开独立会话。
+    /// 检测到本机海印（`~/.agent-desk/bin/desk-cli`）时，静默通过海印新开独立会话。
     @Published var preferAgentDesk: Bool {
         didSet { defaults.set(preferAgentDesk, forKey: Key.preferAgentDesk) }
     }

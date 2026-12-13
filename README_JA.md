@@ -28,8 +28,8 @@ WeChatKB は、ユーザーが共有した会話を受け取ります。Markdown
 
 ## v1.0.3 の変更点
 
-- **AgentDesk（`desk-cli`）とのシームレス連携**：ローカルに AgentDesk がある場合、Codex / Claude Code / agy へ転送すると Markdown を書き出した後、`desk-cli start` で独立したセッションを自動起動して前面に表示します。作業中のセッションを邪魔せず、アクセシビリティ権限も不要です。
-- **自動フォールバック**：AgentDesk 未導入時や設定でオフにした場合は従来どおり iTerm2 / ターミナルへの貼り付けで動作し、起動失敗時も自動でクリップボードに退避します。
+- **Haiyin（`desk-cli`）とのシームレス連携**：ローカルに Haiyin がある場合、Codex / Claude Code / agy へ転送すると Markdown を書き出した後、`desk-cli start` で独立したセッションを自動起動して前面に表示します。作業中のセッションを邪魔せず、アクセシビリティ権限も不要です。
+- **自動フォールバック**：Haiyin 未導入時や設定でオフにした場合は従来どおり iTerm2 / ターミナルへの貼り付けで動作し、起動失敗時も自動でクリップボードに退避します。
 
 <img src="docs/screenshots/05-scene-picker.png" width="360" alt="新しいシーン選択パネル" />
 

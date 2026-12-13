@@ -335,7 +335,7 @@ final class ActionRunner {
         }
     }
 
-    /// 隐形引擎模式：直接通过 `desk-cli start` 在 AgentDesk 中新开独立 AI 会话，不打断正在进行的工作。
+    /// 隐形引擎模式：直接通过 `desk-cli start` 在海印中新开独立 AI 会话，不打断正在进行的工作。
     private func deliverViaDeskNewSession(
         _ arrival: ArrivedBatch,
         agent: AgentID,
@@ -399,7 +399,7 @@ final class ActionRunner {
                 )
             } else {
                 toast.show(
-                    L10n.format("已在 AgentDesk 新开 %@", startedName),
+                    L10n.format("已在海印新开 %@", startedName),
                     symbol: "checkmark.circle.fill",
                     tone: .positive
                 )
@@ -409,9 +409,9 @@ final class ActionRunner {
 
         let failureMessage: String
         if let detail = evaluation.message, !detail.isEmpty {
-            failureMessage = L10n.format("在 AgentDesk 新开会话失败：%@（内容已放到剪贴板，可手动按 ⌘V 粘贴）", detail)
+            failureMessage = L10n.format("在海印新开会话失败：%@（内容已放到剪贴板，可手动按 ⌘V 粘贴）", detail)
         } else {
-            failureMessage = L10n.text("在 AgentDesk 新开会话失败（内容已放到剪贴板，可手动按 ⌘V 粘贴）。")
+            failureMessage = L10n.text("在海印新开会话失败（内容已放到剪贴板，可手动按 ⌘V 粘贴）。")
         }
         fallBack(
             arrival,

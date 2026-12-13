@@ -1,6 +1,6 @@
 import Foundation
 
-/// AgentDesk `desk-cli` 对应的 AI 工具标识。
+/// 海印 `desk-cli` 对应的 AI 工具标识。
 public enum DeskTool: String, Codable, Hashable, CaseIterable, Sendable {
     case claude
     case codex
@@ -82,7 +82,7 @@ public struct DeskStartEvaluation: Equatable, Sendable {
     }
 }
 
-/// 与 AgentDesk `desk-cli` 对接的纯逻辑层（不直接启动子进程，便于单元测试且兼容应用扩展编译约束）。
+/// 与海印 `desk-cli` 对接的纯逻辑层（不直接启动子进程，便于单元测试且兼容应用扩展编译约束）。
 public enum DeskCLIBridge {
     /// `desk-cli` 报告 iTerm2 未运行的约定退出码。
     public static let iTermNotRunningExitCode: Int32 = 4
@@ -145,7 +145,7 @@ public enum DeskCLIBridge {
         return FileManager.default.homeDirectoryForCurrentUser.path
     }
 
-    /// 为新开的 AgentDesk 会话生成清晰好认的显示名（如 `微信·产品讨论群`）。
+    /// 为新开的海印会话生成清晰好认的显示名（如 `微信·产品讨论群`）。
     public static func sessionDisplayName(chatName: String?) -> String {
         guard let raw = chatName else { return "微信流" }
         let cleaned = raw

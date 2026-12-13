@@ -145,11 +145,11 @@ struct EntriesPane: View {
             if isAgentDeskAvailable {
                 VStack(spacing: 0) {
                     SettingRow(
-                        title: L10n.text("使用 AgentDesk 新开独立会话"),
-                        detail: L10n.text("转发给 Codex / Claude Code / agy 时自动通过 AgentDesk 新开独立会话，不打断正在进行的工作。"),
+                        title: L10n.text("使用海印新开独立会话"),
+                        detail: L10n.text("转发给 Codex / Claude Code / agy 时自动通过海印新开独立会话，不打断正在进行的工作。"),
                         alignment: .center
                     ) {
-                        Toggle(L10n.text("使用 AgentDesk 新开独立会话"), isOn: $preferences.preferAgentDesk)
+                        Toggle(L10n.text("使用海印新开独立会话"), isOn: $preferences.preferAgentDesk)
                             .toggleStyle(SwitchToggleStyle())
                             .labelsHidden()
                     }
@@ -202,7 +202,7 @@ struct EntriesPane: View {
             )
 
             if isAgentDeskAvailable {
-                Notice(L10n.text("已检测到本机 AgentDesk：新开独立会话无需辅助功能权限，关闭开关可回退到上方目标终端自动粘贴。"))
+                Notice(L10n.text("已检测到本机海印：新开独立会话无需辅助功能权限，关闭开关可回退到上方目标终端自动粘贴。"))
             }
         }
     }
