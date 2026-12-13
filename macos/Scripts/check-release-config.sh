@@ -23,8 +23,8 @@ plutil -lint "$APP_INFO" "$SHARE_INFO" "$APP_ENTITLEMENTS" "$SHARE_ENTITLEMENTS"
 plutil -lint "$ROOT"/Resources/Localizations/*/*.strings "$ROOT"/Resources/ShareLocalizations/*/*/*.strings >/dev/null
 python3 -m json.tool "$SHARED/Skills/catalog.json" >/dev/null
 
-if [ "${#SHARE_SLOTS[@]}" -ne 7 ]; then
-	echo "expected 7 Share-menu entries, found ${#SHARE_SLOTS[@]}" >&2
+if [ "${#SHARE_SLOTS[@]}" -ne 8 ]; then
+	echo "expected 8 Share-menu entries, found ${#SHARE_SLOTS[@]}" >&2
 	exit 1
 fi
 

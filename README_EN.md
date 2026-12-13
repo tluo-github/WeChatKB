@@ -2,7 +2,7 @@
   <img src="shared/Screenshots/app-icon-rounded.png" width="112" alt="WeChatKB app icon" />
   <h1>WeChatKB (微信流)</h1>
   <p>Export WeChat conversations to Markdown or hand them off to the AI CLI you already use.</p>
-  <p><a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.4"><strong>Download v1.0.4</strong></a> · <a href="README.md">简体中文</a> · <a href="README_JA.md">日本語</a></p>
+  <p><a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.6"><strong>Download v1.0.6</strong></a> · <a href="README.md">简体中文</a> · <a href="README_JA.md">日本語</a></p>
 </div>
 
 ## What you can do
@@ -21,26 +21,26 @@ WeChatKB receives conversations you explicitly share. Markdown export works offl
 
 The default export folder is `~/Documents/微信流/` (`~/Documents/WeChatKB/` up to v1.0.3, migrated automatically). Each conversation has a Markdown file, an `attachments/` folder, and an `archives/` folder. Using automatic paste requires Accessibility permission.
 
-## What’s new in v1.0.4
-
-- **The export folder is now called 微信流**: the default moves from `~/Documents/WeChatKB/` to `~/Documents/微信流/`, matching the app's name.
-- **Existing exports move automatically**: on the first export after upgrading, a default `WeChatKB` folder is renamed to `微信流` and a link is left under the old name, so previously copied paths keep working. Custom folders are never touched, and if both folders already exist nothing is moved or merged.
-
-## Send to Haiyin
+## What’s new in v1.0.6
 
 - **New “Send to Haiyin” entry**: When Haiyin is installed, forwarding a WeChat chat to “Send to Haiyin” exports just that batch as Markdown plus attachments and hands it, with the chat name, time range and senders, to Haiyin (`desk-cli inbox`). Haiyin decides the skill, the working folder, the opening message, and brings the session to the front.
 - **Skill picker modes**: Settings → Entries → Send to Haiyin chooses which AI Haiyin opens (Claude Code by default) and when Haiyin shows its skill picker: Never / New Chats Only (default) / Every Time. The confirmation says which skill was used and whether it was remembered, picked, or left to the AI.
 - **Automatic fallback**: If Haiyin is missing, fails, or does not answer within 15 seconds, the chat is still saved to the Markdown knowledge base and the `.md` path goes to the clipboard, with Haiyin’s reason in the notice.
 - **Codex / Claude Code / agy entries are back to plain terminal paste**: they no longer go through Haiyin.
 
+## What’s new in v1.0.4
+
+- **The export folder is now called 微信流**: the default moves from `~/Documents/WeChatKB/` to `~/Documents/微信流/`, matching the app's name.
+- **Existing exports move automatically**: on the first export after upgrading, a default `WeChatKB` folder is renamed to `微信流` and a link is left under the old name, so previously copied paths keep working. Custom folders are never touched, and if both folders already exist nothing is moved or merged.
+
 ## Downloads
 
 | Platform | Package |
 | --- | --- |
-| macOS 13+ on Apple Silicon | `WeChatKB-1.0.4-arm64.dmg` or `.zip` |
-| macOS 13+ on Intel | `WeChatKB-1.0.4-x86_64.dmg` or `.zip` |
-| Windows 10/11 x64 | `WeChatKB-1.0.4-win-x64.zip` |
+| macOS 13+ on Apple Silicon | `WeChatKB-1.0.6-arm64.dmg` or `.zip` |
+| macOS 13+ on Intel | `WeChatKB-1.0.6-x86_64.dmg` or `.zip` |
+| Windows 10/11 x64 | `WeChatKB-1.0.6-win-x64.zip` |
 
-The macOS packages are Developer ID signed and Apple notarized. On Windows, extract the portable ZIP to a fixed folder and run `WeChatBridge.Windows.exe`. To add a WeChat share entry, run the included `Register-ShareTarget.ps1` in PowerShell and follow its certificate and registration prompts. [Downloads and SHA-256 checksums](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.4)
+The macOS packages are Developer ID signed and Apple notarized. On Windows, extract the portable ZIP to a fixed folder and run `WeChatBridge.Windows.exe`. To add a WeChat share entry, run the included `Register-ShareTarget.ps1` in PowerShell and follow its certificate and registration prompts. [Downloads and SHA-256 checksums](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.6)
 
 [Build instructions](README.md#从源码构建) · [MIT License](LICENSE) · [Upstream WeChatBridge](https://github.com/freestylefly/WeChatBridge)
