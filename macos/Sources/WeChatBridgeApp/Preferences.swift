@@ -25,7 +25,8 @@ final class Preferences: ObservableObject {
         static let folderDeliverySubfolder = "com.wechatkb.folderDeliverySubfolder"
         static let cliTerminalBundleIdentifier = "com.wechatkb.cliTerminalBundleIdentifier"
         static let cliExportMarkdownBeforePaste = "com.wechatkb.cliExportMarkdownBeforePaste"
-        static let preferAgentDesk = "com.wechatkb.preferAgentDesk.v1"
+        static let haiyinAgent = "com.wechatkb.haiyinAgent.v1"
+        static let haiyinSkillPicking = "com.wechatkb.haiyinSkillPicking.v1"
         static let exportFolderMigrated = "com.wechatkb.exportFolderMigrated.v1"
     }
 
@@ -70,7 +71,11 @@ final class Preferences: ObservableObject {
             ?? Self.defaultFolderDeliverySubfolder
         cliTerminalBundleIdentifier = defaults.string(forKey: Key.cliTerminalBundleIdentifier) ?? ""
         cliExportMarkdownBeforePaste = defaults.object(forKey: Key.cliExportMarkdownBeforePaste) as? Bool ?? true
-        preferAgentDesk = defaults.object(forKey: Key.preferAgentDesk) as? Bool ?? true
+        haiyinAgent = defaults.string(forKey: Key.haiyinAgent).flatMap(AgentID.parse) ?? .claudeCode
+        haiyinSkillPicking = defaults.string(forKey: Key.haiyinSkillPicking)
+            .flatMap(HaiyinSkillPicking.init(rawValue:)) ?? .default
+        // 「发给 Codex / Claude Code / agy」不再走海印（v1.0.6 起），旧开关直接清掉。
+        defaults.removeObject(forKey: "com.wechatkb.preferAgentDesk.v1")
     }
 
     @Published var onboardingCompleted: Bool {
@@ -169,9 +174,14 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(cliExportMarkdownBeforePaste, forKey: Key.cliExportMarkdownBeforePaste) }
     }
 
-    /// 检测到本机海印（`~/.agent-desk/bin/desk-cli`）时，静默通过海印新开独立会话。
-    @Published var preferAgentDesk: Bool {
-        didSet { defaults.set(preferAgentDesk, forKey: Key.preferAgentDesk) }
+    /// 「转到海印」时由海印开哪个 AI（`desk-cli inbox --agent`）。
+    @Published var haiyinAgent: AgentID {
+        didSet { defaults.set(haiyinAgent.rawValue, forKey: Key.haiyinAgent) }
+    }
+
+    /// 「转到海印」时要不要弹出海印的技能面板（`desk-cli inbox --pick`）。
+    @Published var haiyinSkillPicking: HaiyinSkillPicking {
+        didSet { defaults.set(haiyinSkillPicking.rawValue, forKey: Key.haiyinSkillPicking) }
     }
 
     func selectSceneForNextForward(id: String) {

@@ -22,12 +22,14 @@ struct EntriesPane: View {
                 compactDetails: true,
                 folderPath: preferences.folderDeliveryPath,
                 cliTerminalName: resolvedCLITerminalName,
-                usingAgentDesk: isAgentDeskActive,
+                haiyinAvailable: isHaiyinAvailable,
+                haiyinAgentName: preferences.haiyinAgent.displayName,
                 customTargetCount: targets.targets.count
             ) { action in
                 switch action {
                 case .folder: configuration = .folder
                 case .codex, .claudeCode, .agy: configuration = .cli
+                case .haiyin: configuration = .haiyin
                 case .custom: configuration = .custom
                 default: break
                 }
@@ -60,6 +62,8 @@ struct EntriesPane: View {
                     folderSettings
                 case .cli:
                     cliSettings
+                case .haiyin:
+                    haiyinSettings
                 case .custom:
                     ForwardTargetList(targets: targets)
                 }
@@ -74,12 +78,8 @@ struct EntriesPane: View {
         }
     }
 
-    private var isAgentDeskAvailable: Bool {
+    private var isHaiyinAvailable: Bool {
         DeskCLIRunner().isAvailable
-    }
-
-    private var isAgentDeskActive: Bool {
-        preferences.preferAgentDesk && isAgentDeskAvailable
     }
 
     private var resolvedCLITerminalName: String {
@@ -142,26 +142,6 @@ struct EntriesPane: View {
 
     private var cliSettings: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            if isAgentDeskAvailable {
-                VStack(spacing: 0) {
-                    SettingRow(
-                        title: L10n.text("使用海印新开独立会话"),
-                        detail: L10n.text("转发给 Codex / Claude Code / agy 时自动通过海印新开独立会话，不打断正在进行的工作。"),
-                        alignment: .center
-                    ) {
-                        Toggle(L10n.text("使用海印新开独立会话"), isOn: $preferences.preferAgentDesk)
-                            .toggleStyle(SwitchToggleStyle())
-                            .labelsHidden()
-                    }
-                    .padding(Space.m)
-                }
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                        .strokeBorder(Theme.stroke, lineWidth: Stroke.hairline)
-                )
-            }
-
             VStack(spacing: 0) {
                 SettingRow(
                     title: L10n.text("目标终端"),
@@ -200,10 +180,67 @@ struct EntriesPane: View {
                 RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                     .strokeBorder(Theme.stroke, lineWidth: Stroke.hairline)
             )
+        }
+    }
 
-            if isAgentDeskAvailable {
-                Notice(L10n.text("已检测到本机海印：新开独立会话无需辅助功能权限，关闭开关可回退到上方目标终端自动粘贴。"))
+    /// 「转到海印」只有两样可调：开哪个 AI、要不要弹技能面板。技能本身在海印里维护。
+    private var haiyinSettings: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            VStack(spacing: 0) {
+                SettingRow(
+                    title: L10n.text("由海印开哪个 AI"),
+                    detail: L10n.text("海印在技能声明的工作目录里新开这个 AI 的会话。"),
+                    alignment: .center
+                ) {
+                    Picker(L10n.text("由海印开哪个 AI"), selection: $preferences.haiyinAgent) {
+                        ForEach(AgentID.allCases) { agent in
+                            Text(agent.displayName).tag(agent)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: SettingsControlMetrics.actionWidth)
+                }
+                .padding(Space.m)
+
+                Rectangle()
+                    .fill(Theme.stroke)
+                    .frame(height: Stroke.hairline)
+                    .padding(.leading, Space.m)
+
+                SettingRow(
+                    title: L10n.text("技能面板"),
+                    detail: haiyinPickingDetail,
+                    alignment: .center
+                ) {
+                    Picker(L10n.text("技能面板"), selection: $preferences.haiyinSkillPicking) {
+                        Text(L10n.text("从不弹")).tag(HaiyinSkillPicking.never)
+                        Text(L10n.text("新群才弹")).tag(HaiyinSkillPicking.newChat)
+                        Text(L10n.text("每次都弹")).tag(HaiyinSkillPicking.always)
+                    }
+                    .labelsHidden()
+                    .frame(width: SettingsControlMetrics.actionWidth)
+                }
+                .padding(Space.m)
             }
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    .strokeBorder(Theme.stroke, lineWidth: Stroke.hairline)
+            )
+
+            if isHaiyinAvailable {
+                Notice(L10n.text("技能、群名记忆和收件记录都在海印的设置里管理；海印没接住时，内容会放进剪贴板。"))
+            } else {
+                Notice(L10n.text("没有检测到海印。装好海印（/Applications/海印.app）后这个入口才能用。"))
+            }
+        }
+    }
+
+    private var haiyinPickingDetail: String {
+        switch preferences.haiyinSkillPicking {
+        case .never: return L10n.text("不弹面板：按群记住的技能处理，没记过就让 AI 自己选。")
+        case .newChat: return L10n.text("第一次转来的群弹面板点一下，以后自动沿用。")
+        case .always: return L10n.text("每次都弹面板，让你点选技能。")
         }
     }
 
@@ -254,6 +291,7 @@ struct EntriesPane: View {
 private enum EntryConfiguration: String, Identifiable {
     case folder
     case cli
+    case haiyin
     case custom
 
     var id: String { rawValue }
@@ -262,6 +300,7 @@ private enum EntryConfiguration: String, Identifiable {
         switch self {
         case .folder: L10n.text("Markdown 知识库设置")
         case .cli: L10n.text("终端 CLI 转发设置")
+        case .haiyin: L10n.text("「转到海印」设置")
         case .custom: L10n.text("「发送到自定义」的应用")
         }
     }

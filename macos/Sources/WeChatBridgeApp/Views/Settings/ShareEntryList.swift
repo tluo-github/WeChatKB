@@ -9,7 +9,8 @@ struct ShareEntryList: View {
     var compactDetails = false
     var folderPath = ""
     var cliTerminalName = "iTerm2"
-    var usingAgentDesk = false
+    var haiyinAvailable = false
+    var haiyinAgentName = "Claude Code"
     var customTargetCount = 0
     var configure: ((ShareAction) -> Void)?
 
@@ -70,7 +71,7 @@ struct ShareEntryList: View {
             HStack(spacing: Space.s) {
                 if compactDetails,
                    let configure,
-                   action == .folder || action.isCLIAgent || action == .custom {
+                   action == .folder || action.isCLIAgent || action == .haiyin || action == .custom {
                     Button(action == .custom ? L10n.text("管理…") : L10n.text("设置…")) {
                         configure(action)
                     }
@@ -139,6 +140,7 @@ struct ShareEntryList: View {
         switch action {
         case .codex: file = "04-chatgpt.png"
         case .claudeCode: file = "03-claude.png"
+        case .haiyin: file = "08-haiyin.png"
         case .folder, .collect, .agy, .clipboard, .custom: return nil
         }
         guard let url = Bundle.main.url(
@@ -154,6 +156,7 @@ struct ShareEntryList: View {
         case .folder: "doc.text"
         case .collect: "tray.and.arrow.down"
         case .codex, .claudeCode, .agy: "terminal"
+        case .haiyin: "water.waves"
         case .clipboard: "doc.on.clipboard"
         case .custom: "paperplane.circle"
         }
@@ -167,10 +170,11 @@ struct ShareEntryList: View {
             case .collect:
                 return L10n.text("多次分享，收齐后一起导出或发送")
             case .codex, .claudeCode, .agy:
-                if usingAgentDesk {
-                    return L10n.text("通过海印新开独立会话")
-                }
                 return L10n.format("通过 %@ 粘贴 Markdown 路径", cliTerminalName)
+            case .haiyin:
+                return haiyinAvailable
+                    ? L10n.format("海印自动选技能，开 %@ 处理", haiyinAgentName)
+                    : L10n.text("未检测到海印")
             case .clipboard:
                 return L10n.text("只复制，不自动粘贴")
             case .custom:
@@ -186,6 +190,7 @@ struct ShareEntryList: View {
         case .codex: return L10n.text("导出 Markdown 后激活 iTerm2/终端并粘贴路径，方便 Codex 读取。")
         case .claudeCode: return L10n.text("导出 Markdown 后激活 iTerm2/终端并粘贴路径，方便 Claude Code 读取。")
         case .agy: return L10n.text("导出 Markdown 后激活 iTerm2/终端并粘贴路径，方便 agy 读取。")
+        case .haiyin: return L10n.text("把聊天交给海印：自动挑技能，在技能声明的目录新开 AI 会话。")
         case .clipboard: return L10n.text("只放进剪贴板，去哪儿按 ⌘V 由你决定。")
         case .custom: return L10n.text("转发时从你自己的清单里挑一个 App 或终端，激活它并粘贴。")
         }
@@ -196,6 +201,8 @@ struct ShareEntryList: View {
         switch action {
         case .custom:
             return customTargetCount == 0
+        case .haiyin:
+            return !haiyinAvailable
         case .folder, .collect, .codex, .claudeCode, .agy, .clipboard:
             return false
         }

@@ -44,10 +44,10 @@ final class DeliveryNotifier: NSObject, UNUserNotificationCenterDelegate {
         )
     }
 
-    /// 通知用户已在海印新开独立 AI 会话。
-    func notifyStartedSession(name: String) async {
+    /// 通知用户已交给海印（写明技能和来源，或在等点选技能）。
+    func notifyHaiyin(summary: String) async {
         await add(
-            title: L10n.format("已在海印新开 %@", name),
+            title: summary,
             body: nil,
             category: Self.deskDeliveryCategoryIdentifier,
             userInfo: [:]

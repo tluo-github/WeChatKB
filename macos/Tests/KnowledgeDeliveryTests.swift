@@ -24,6 +24,45 @@ final class KnowledgeDeliveryTests: XCTestCase {
         return url
     }
 
+    func testHaiyinHandoffExportsOnlyThisBatchAndWritesMeta() throws {
+        // 知识库里已有同名聊天的旧记录：交给海印的临时导出不能带上它。
+        let staging = root.appendingPathComponent("haiyin-staging", isDirectory: true)
+        let handoff = try HaiyinHandoff.prepare(
+            urls: [try source()],
+            groupName: "项目群",
+            staging: staging,
+            timeZone: try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        )
+
+        let chatDir = staging.appendingPathComponent("export/项目群", isDirectory: true)
+        XCTAssertEqual(handoff.chat, "项目群")
+        XCTAssertEqual(handoff.markdownURLs.map(\.lastPathComponent), ["项目群.md"])
+        XCTAssertEqual(
+            handoff.files.map { $0.path.replacingOccurrences(of: chatDir.path + "/", with: "") },
+            ["项目群.md", "attachments/photo.png"]
+        )
+        XCTAssertFalse(handoff.files.contains { $0.path.contains("/archives/") })
+
+        XCTAssertEqual(handoff.metaURL, staging.appendingPathComponent("meta.json"))
+        let meta = try JSONDecoder().decode(HaiyinInboxMeta.self, from: Data(contentsOf: handoff.metaURL))
+        XCTAssertEqual(meta, handoff.meta)
+        XCTAssertEqual(meta.chat, "项目群")
+        XCTAssertEqual(meta.messageCount, 3)
+        XCTAssertEqual(meta.senders, ["乙", "甲"].sorted())
+        XCTAssertEqual(meta.timeRange?.start, "2026-09-05T08:05:00+08:00")
+        XCTAssertEqual(meta.timeRange?.end, "2026-09-05T08:06:00+08:00")
+    }
+
+    func testHaiyinHandoffFallsBackToTranscriptTitleWithoutGroupName() throws {
+        let handoff = try HaiyinHandoff.prepare(
+            urls: [try source()],
+            groupName: nil,
+            staging: root.appendingPathComponent("haiyin-untitled", isDirectory: true)
+        )
+        XCTAssertFalse(handoff.chat.isEmpty)
+        XCTAssertEqual(handoff.chat, handoff.markdownURLs.first?.deletingPathExtension().lastPathComponent)
+    }
+
     func testFolderDeliveryArchivesByChatNameWithStandardMarkdownAndAttachments() throws {
         let notes = try KnowledgeDelivery.deliver(
             urls: [try source()],

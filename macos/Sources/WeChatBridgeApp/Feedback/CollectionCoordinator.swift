@@ -47,7 +47,7 @@ final class CollectionCoordinator: ObservableObject {
     var group: BatchCollection? { groupID.flatMap(model.collection) }
     var destinations: [ForwardDestination] {
         targets.destinations.filter { destination in
-            if destination.action == .folder { return true }
+            if destination.action == .folder || destination.action == .haiyin { return true }
             if destination.action.isCLIAgent {
                 let configured = preferences.cliTerminalBundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !configured.isEmpty, InstalledApp.lookup(configured).isInstalled {
@@ -61,7 +61,8 @@ final class CollectionCoordinator: ObservableObject {
     var chosenDestination: ForwardDestination? { destinations.first { $0.id == selection } }
     var isFileDestination: Bool { selection == "copy" || selection == "pickFolder" || chosenDestination?.action == .folder }
     var scenes: [WeChatScene] {
-        guard !isFileDestination else { return [] }
+        // 「转到海印」不用场景：选技能归海印。
+        guard !isFileDestination, chosenDestination?.action != .haiyin else { return [] }
         let agent = chosenDestination.flatMap { destination -> AgentID? in
             if let byAction = AgentID.matching(destination.action) { return byAction }
             let bundle = destination.target?.bundleIdentifier ?? destination.action.installedTargetBundleIdentifier
@@ -223,7 +224,11 @@ final class CollectionCoordinator: ObservableObject {
             runner.deliverCollection(arrival, scene: chosenScene) { [weak self] success, failure in
                 guard let self else { return }
                 let detail = success
-                    ? (destination.action == .folder ? L10n.text("已合并导出为 Markdown 知识库") : L10n.format("已执行粘贴，请在 %@ 确认后发送。", destination.title))
+                    ? (destination.action == .folder
+                        ? L10n.text("已合并导出为 Markdown 知识库")
+                        : destination.action == .haiyin
+                            ? L10n.text("已交给海印")
+                            : L10n.format("已执行粘贴，请在 %@ 确认后发送。", destination.title))
                     : (failure ?? L10n.text("目标未能接收附件，原始文件已保留。"))
                 self.complete(id, succeeded: success, target: destination.title, detail: detail, scene: chosenScene?.name)
             }

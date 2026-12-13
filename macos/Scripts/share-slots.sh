@@ -6,7 +6,7 @@
 # same pkd election System Settings → General → Login Items & Extensions →
 # Sharing does.
 #
-# All seven run the same executable and tell themselves apart by DKShareAction,
+# All eight run the same executable and tell themselves apart by DKShareAction,
 # so adding an entry costs a row here and a pair of InfoPlist.strings — not a
 # second copy of the import code.
 #
@@ -18,6 +18,7 @@ SHARE_SLOTS=(
 	"Codex|WeChatBridgeShareCodex|ShareCodex|codex|发给 Codex"
 	"ClaudeCode|WeChatBridgeShareClaudeCode|ShareClaudeCode|claudeCode|发给 Claude Code"
 	"Agy|WeChatBridgeShareAgy|ShareAgy|agy|发给 agy"
+	"Haiyin|WeChatBridgeShareHaiyin|ShareHaiyin|haiyin|转到海印"
 	"Clipboard|WeChatBridgeShareClipboard|ShareClipboard|clipboard|复制到剪贴板"
 	"Custom|WeChatBridgeShareCustom|ShareCustom|custom|发送到自定义"
 )
@@ -27,5 +28,6 @@ share_logo_name() {
 	case "$1" in
 		Codex) printf '%s' "04-chatgpt.png" ;;
 		ClaudeCode) printf '%s' "03-claude.png" ;;
+		Haiyin) printf '%s' "08-haiyin.png" ;;
 	esac
 }

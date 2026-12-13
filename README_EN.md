@@ -26,12 +26,12 @@ The default export folder is `~/Documents/微信流/` (`~/Documents/WeChatKB/` u
 - **The export folder is now called 微信流**: the default moves from `~/Documents/WeChatKB/` to `~/Documents/微信流/`, matching the app's name.
 - **Existing exports move automatically**: on the first export after upgrading, a default `WeChatKB` folder is renamed to `微信流` and a link is left under the old name, so previously copied paths keep working. Custom folders are never touched, and if both folders already exist nothing is moved or merged.
 
-## What’s new in v1.0.3
+## Send to Haiyin
 
-- **Seamless Haiyin (`desk-cli`) integration**: When Haiyin is installed locally, forwarding to Codex, Claude Code, or agy exports Markdown first and automatically opens a dedicated `微信·<chat>` session via `desk-cli start` without interrupting active work or requiring Accessibility permission.
-- **Zero-coupling fallback**: On Macs without Haiyin (or when turned off in Settings → Entries), WeChatKB falls back cleanly to iTerm2 / Terminal paste; if launching fails, the prompt and path are placed on the clipboard automatically.
-
-<img src="docs/screenshots/05-scene-picker.png" width="360" alt="The redesigned scene picker" />
+- **New “Send to Haiyin” entry**: When Haiyin is installed, forwarding a WeChat chat to “Send to Haiyin” exports just that batch as Markdown plus attachments and hands it, with the chat name, time range and senders, to Haiyin (`desk-cli inbox`). Haiyin decides the skill, the working folder, the opening message, and brings the session to the front.
+- **Skill picker modes**: Settings → Entries → Send to Haiyin chooses which AI Haiyin opens (Claude Code by default) and when Haiyin shows its skill picker: Never / New Chats Only (default) / Every Time. The confirmation says which skill was used and whether it was remembered, picked, or left to the AI.
+- **Automatic fallback**: If Haiyin is missing, fails, or does not answer within 15 seconds, the chat is still saved to the Markdown knowledge base and the `.md` path goes to the clipboard, with Haiyin’s reason in the notice.
+- **Codex / Claude Code / agy entries are back to plain terminal paste**: they no longer go through Haiyin.
 
 ## Downloads
 

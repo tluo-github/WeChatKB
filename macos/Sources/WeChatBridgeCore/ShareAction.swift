@@ -17,6 +17,9 @@ public enum ShareAction: String, Codable, Sendable, CaseIterable {
     case claudeCode
     /// Forward to agy (CLI in iTerm2/Terminal, or configured app).
     case agy
+    /// Hand the chat to 海印 (`desk-cli inbox`), which picks the skill,
+    /// the working folder and opens a dedicated AI session.
+    case haiyin
     /// Put the files on the clipboard and stop there.
     case clipboard
     /// Ask which custom app or terminal to forward to.
@@ -63,7 +66,7 @@ public enum ShareAction: String, Codable, Sendable, CaseIterable {
     public var isCLIAgent: Bool {
         switch self {
         case .codex, .claudeCode, .agy: return true
-        case .folder, .collect, .clipboard, .custom: return false
+        case .folder, .collect, .haiyin, .clipboard, .custom: return false
         }
     }
 
@@ -78,7 +81,7 @@ public enum ShareAction: String, Codable, Sendable, CaseIterable {
         case .codex: return ["com.googlecode.iterm2", "com.apple.Terminal", "com.openai.codex"]
         case .claudeCode: return ["com.googlecode.iterm2", "com.apple.Terminal", "com.anthropic.claudefordesktop"]
         case .agy: return ["com.googlecode.iterm2", "com.apple.Terminal"]
-        case .collect, .clipboard, .custom, .folder: return []
+        case .collect, .haiyin, .clipboard, .custom, .folder: return []
         }
     }
 
@@ -86,7 +89,7 @@ public enum ShareAction: String, Codable, Sendable, CaseIterable {
     public var needsIntent: Bool {
         switch self {
         case .collect, .clipboard: return false
-        case .folder, .codex, .claudeCode, .agy, .custom: return true
+        case .folder, .codex, .claudeCode, .agy, .haiyin, .custom: return true
         }
     }
 
@@ -98,6 +101,7 @@ public enum ShareAction: String, Codable, Sendable, CaseIterable {
         case .codex: return "Codex"
         case .claudeCode: return "Claude Code"
         case .agy: return "agy"
+        case .haiyin: return L10n.text("海印")
         case .clipboard: return L10n.text("剪贴板")
         case .custom: return L10n.text("所选应用")
         }
@@ -111,6 +115,7 @@ public enum ShareAction: String, Codable, Sendable, CaseIterable {
         case .codex: return L10n.text("发给 Codex")
         case .claudeCode: return L10n.text("发给 Claude Code")
         case .agy: return L10n.text("发给 agy")
+        case .haiyin: return L10n.text("转到海印")
         case .clipboard: return L10n.text("复制到剪贴板")
         case .custom: return L10n.text("发送到自定义")
         }
@@ -124,6 +129,7 @@ public enum ShareAction: String, Codable, Sendable, CaseIterable {
         case .codex: return "ShareCodex"
         case .claudeCode: return "ShareClaudeCode"
         case .agy: return "ShareAgy"
+        case .haiyin: return "ShareHaiyin"
         case .clipboard: return "ShareClipboard"
         case .custom: return "ShareCustom"
         }

@@ -58,7 +58,7 @@ final class ActionRunner {
                 FilePasteboard.write(arrival.urls)
                 self?.model.recordDelivery(urls: arrival.urls, action: .clipboard)
             }
-        case .folder, .codex, .claudeCode, .agy, .custom:
+        case .folder, .codex, .claudeCode, .agy, .haiyin, .custom:
             let pointer = NSEvent.mouseLocation
             let previous = pending
             pending = Task { [weak self] in
@@ -69,7 +69,9 @@ final class ActionRunner {
                     return
                 }
                 let context = await self.sceneCoordinator.prepare(
+                    // 「转到海印」不用场景：选技能、写提示词全归海印。
                     enabled: arrival.action != .folder
+                        && arrival.action != .haiyin
                         && !self.preferences.scenes.enabledScenes.isEmpty,
                     groupName: nil,
                     captureTitle: arrival.capturesGroupName,
@@ -110,7 +112,7 @@ final class ActionRunner {
                 scenes: scene.map { [$0] } ?? [],
                 groupName: conversations.count == 1 ? conversations[0].name : nil
             )
-            if scene != nil {
+            if scene != nil, arrival.action != .haiyin {
                 context.insights = await Task.detached(priority: .utility) {
                     (try? WeChatBatchInsightsReader.read(urls: arrival.urls)) ?? WeChatBatchInsights()
                 }.value
@@ -131,6 +133,19 @@ final class ActionRunner {
                         folderPathOverride: customFolderPath,
                         subfolderOverride: customFolderPath != nil ? "" : nil
                     )
+                }
+            } else if arrival.action == .haiyin {
+                for conversation in conversations {
+                    var namedContext = context
+                    namedContext.scenes = []
+                    namedContext.groupName = conversation.name
+                    let namedArrival = ArrivedBatch(
+                        action: .haiyin,
+                        target: nil,
+                        urls: conversation.urls,
+                        requestedAt: arrival.requestedAt
+                    )
+                    await self.deliverToHaiyin(namedArrival, context: namedContext)
                 }
             } else if arrival.action.isCLIAgent,
                       self.shouldExportMarkdownForCLI(action: arrival.action, target: arrival.target) {
@@ -177,6 +192,10 @@ final class ActionRunner {
         )
         if arrival.action == .folder {
             await deliverToFolder(arrival, context: context)
+            return
+        }
+        if arrival.action == .haiyin {
+            await deliverToHaiyin(arrival, context: context)
             return
         }
         guard arrival.action == .custom, arrival.target == nil else {
@@ -273,10 +292,6 @@ final class ActionRunner {
 
     func dismissNotice() { toast.dismiss() }
 
-    private func shouldUseAgentDesk(for action: ShareAction, target: ForwardTarget?) -> Bool {
-        target == nil && action.isCLIAgent && preferences.preferAgentDesk && deskCLIRunner.isAvailable
-    }
-
     private func resolveBundleIdentifier(for action: ShareAction, target: ForwardTarget?) -> String? {
         if let target { return target.bundleIdentifier }
         if action.isCLIAgent {
@@ -335,91 +350,93 @@ final class ActionRunner {
         }
     }
 
-    /// 隐形引擎模式：直接通过 `desk-cli start` 在海印中新开独立 AI 会话，不打断正在进行的工作。
-    private func deliverViaDeskNewSession(
+    /// 「转到海印」：把这批聊天导出成 Markdown + 附件，交给海印收件（`desk-cli inbox`）。
+    /// 选技能、定工作目录、写开场白、开会话、切前台全由海印做；微信流只交文件和聊天信息。
+    /// 海印失败或超时：改存进 Markdown 知识库，把 `.md` 路径放进剪贴板兜底。
+    private func deliverToHaiyin(
         _ arrival: ArrivedBatch,
-        agent: AgentID,
-        context: SceneCoordinator.Selection,
-        pasteURLsOverride: [URL]?
+        context: SceneCoordinator.Selection
     ) async {
-        let pasteURLs = exportMarkdownIfNeeded(
-            for: arrival,
-            context: context,
-            pasteURLsOverride: pasteURLsOverride
-        )
-        let scenePrompt = renderScenePrompt(
-            scene: context.scene,
-            agent: agent,
-            context: context
-        )
-        let fallbackPlan = PastePlan.make(
-            urls: pasteURLs,
-            pathOnly: true,
-            prompt: scenePrompt
-        )
-        let attachmentDirs = DeskCLIBridge.attachmentDirectories(for: pasteURLs)
-        let payload = DeskCLIBridge.buildPayload(
-            prompt: scenePrompt,
-            fileURLs: pasteURLs,
-            attachmentDirectories: attachmentDirs
-        )
-        let workingDir = DeskCLIBridge.workingDirectory(
-            for: pasteURLs,
-            fallbackFolderPath: preferences.folderDeliveryPath
-        )
-        let displayName = DeskCLIBridge.sessionDisplayName(chatName: context.groupName)
+        let staging = FileManager.default.temporaryDirectory
+            .appendingPathComponent("wechatflow-haiyin-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: staging) }
 
-        let evaluation = await deskCLIRunner.startSession(
-            agent: agent,
-            projectPath: workingDir,
-            displayName: displayName,
-            openingTask: payload,
-            focusAfterStart: true
-        )
+        let urls = arrival.urls
+        let groupName = context.groupName
+        let prepared: Result<HaiyinHandoff, Error> = await Task.detached(priority: .userInitiated) {
+            Result { try HaiyinHandoff.prepare(urls: urls, groupName: groupName, staging: staging) }
+        }.value
 
-        if evaluation.succeeded {
-            let startedName = evaluation.result?.displayName ?? displayName
-            model.recordDelivery(
-                urls: arrival.urls,
-                action: arrival.action,
-                targetName: startedName
+        let handoff: HaiyinHandoff
+        switch prepared {
+        case .success(let value):
+            handoff = value
+        case .failure(let error):
+            fallBack(
+                arrival,
+                message: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription,
+                targetNameOverride: ShareAction.haiyin.targetDisplayName
             )
-            sceneCoordinator.advance(context)
-            await notifier.notifyStartedSession(name: startedName)
-            let missing = missingSkills(for: context.scene, agent: agent)
-            if !missing.isEmpty {
-                let names = missing.joined(separator: "、")
-                toast.show(
-                    L10n.format("场景「%@」引用的技能不可用：%@", context.scene?.name ?? "", names),
-                    symbol: "puzzlepiece.extension.fill",
-                    tone: .warning,
-                    action: ToastPresenter.Action(title: L10n.text("查看技能")) { [weak self] in
-                        self?.openSkills?()
-                    }
-                )
-            } else {
-                toast.show(
-                    L10n.format("已在海印新开 %@", startedName),
-                    symbol: "checkmark.circle.fill",
-                    tone: .positive
-                )
-            }
             return
         }
 
+        let evaluation = await deskCLIRunner.submitInbox(
+            chat: handoff.chat,
+            agent: preferences.haiyinAgent,
+            picking: preferences.haiyinSkillPicking,
+            metaURL: handoff.metaURL,
+            files: handoff.files
+        )
+
+        if evaluation.succeeded {
+            model.recordDelivery(
+                urls: arrival.urls,
+                action: .haiyin,
+                targetName: ShareAction.haiyin.targetDisplayName
+            )
+            var summary = DeskCLIBridge.successSummary(for: evaluation)
+            let warnings = evaluation.result?.warnings ?? []
+            if !warnings.isEmpty {
+                summary += L10n.format("（提醒：%@）", warnings.joined(separator: "；"))
+            }
+            toast.show(
+                summary,
+                symbol: warnings.isEmpty ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
+                tone: warnings.isEmpty ? .positive : .warning
+            )
+            await notifier.notifyHaiyin(summary: summary)
+            return
+        }
+
+        // 兜底：存进 Markdown 知识库（临时导出马上就删），把 .md 路径放进剪贴板。
+        preferences.migrateExportFolderIfNeeded()
+        let durableNotes = (try? KnowledgeDelivery.deliver(
+            urls: arrival.urls,
+            folderPath: preferences.folderDeliveryPath,
+            subfolder: preferences.folderDeliverySubfolder,
+            chatName: context.groupName,
+            sceneName: nil
+        )) ?? []
+        let plan: [PastePayload] = durableNotes.isEmpty
+            ? [.files(arrival.urls)]
+            : PastePlan.make(urls: durableNotes, pathOnly: true, prompt: nil)
+        let detail = evaluation.message?.trimmingCharacters(in: .whitespacesAndNewlines)
         let failureMessage: String
-        if let detail = evaluation.message, !detail.isEmpty {
-            failureMessage = L10n.format("在海印新开会话失败：%@（内容已放到剪贴板，可手动按 ⌘V 粘贴）", detail)
+        if let detail, !detail.isEmpty {
+            failureMessage = L10n.format("交给海印失败：%@（内容已放到剪贴板，可手动按 ⌘V 粘贴）", detail)
         } else {
-            failureMessage = L10n.text("在海印新开会话失败（内容已放到剪贴板，可手动按 ⌘V 粘贴）。")
+            failureMessage = L10n.text("交给海印失败（内容已放到剪贴板，可手动按 ⌘V 粘贴）。")
         }
         fallBack(
             arrival,
             message: failureMessage,
-            plan: fallbackPlan,
-            targetNameOverride: displayName
+            plan: plan,
+            targetNameOverride: ShareAction.haiyin.targetDisplayName
         )
-        await notifier.notifyDeliveryFailed(targetName: displayName, detail: evaluation.message)
+        await notifier.notifyDeliveryFailed(
+            targetName: ShareAction.haiyin.targetDisplayName,
+            detail: detail
+        )
     }
 
     private func forward(
@@ -429,17 +446,6 @@ final class ActionRunner {
     ) async {
         let action = arrival.action
         let target = arrival.target
-
-        if shouldUseAgentDesk(for: action, target: target),
-           let agent = AgentID.matching(action) {
-            await deliverViaDeskNewSession(
-                arrival,
-                agent: agent,
-                context: context,
-                pasteURLsOverride: pasteURLsOverride
-            )
-            return
-        }
 
         guard let bundleIdentifier = resolveBundleIdentifier(for: action, target: target) else {
             fallBack(arrival, message: L10n.text("这条转发没有指定目标 App。"))

@@ -134,7 +134,7 @@ public struct BatchState: Codable, Sendable, Hashable {
                 action: action,
                 targetName: targetName
             )
-        case .collect, .folder, .codex, .claudeCode, .agy, .custom:
+        case .collect, .folder, .codex, .claudeCode, .agy, .haiyin, .custom:
             return BatchState(outcome: nil, action: action, targetName: targetName)
         }
     }

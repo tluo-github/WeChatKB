@@ -59,72 +59,59 @@ final class DeskCLIRunner: Sendable {
         fileExists(executableURL)
     }
 
-    /// 通过 `desk-cli start` 在海印中新开一个独立 AI 会话；
-    /// 若当时 iTerm2 未运行，会自动拉起 iTerm2 并重试一次；开好后自动把新分屏切到前台。
-    func startSession(
+    /// 把一个聊天的材料交给海印收件（`desk-cli inbox`）。
+    ///
+    /// 只调用一次、不重试：海印收件会先复制材料，重试就会多出一份收件。
+    /// 调用前先尽量把 iTerm2 拉起来（海印自己也会拉，这里只是让它少等一会儿）；
+    /// 开好会话后由海印自己切到前台，这里不再调 `focus`。
+    func submitInbox(
+        chat: String,
         agent: AgentID,
-        projectPath: String,
-        displayName: String,
-        openingTask: String,
-        focusAfterStart: Bool = true,
-        timeout: TimeInterval = 30
-    ) async -> DeskStartEvaluation {
+        picking: HaiyinSkillPicking,
+        metaURL: URL?,
+        files: [URL],
+        timeout: TimeInterval = 15
+    ) async -> DeskInboxEvaluation {
         guard isAvailable else {
-            return DeskStartEvaluation(
+            return DeskInboxEvaluation(
                 succeeded: false,
                 message: L10n.text("未找到海印命令行工具（desk-cli）。")
             )
         }
-        let arguments = DeskCLIBridge.startArguments(
+        guard !files.isEmpty else {
+            return DeskInboxEvaluation(
+                succeeded: false,
+                message: L10n.text("没有可以交给海印的文件。")
+            )
+        }
+        _ = await launchITerm()
+        let arguments = DeskCLIBridge.inboxArguments(
+            chat: chat,
             agent: agent,
-            projectPath: projectPath,
-            displayName: displayName,
-            openingTask: openingTask
+            picking: picking,
+            metaPath: metaURL?.path,
+            files: files
         )
-        var evaluation = await runStartOnce(arguments: arguments, timeout: timeout)
-        if !evaluation.succeeded, evaluation.iTermNotRunning {
-            let launched = await launchITerm()
-            if launched {
-                evaluation = await runStartOnce(arguments: arguments, timeout: timeout)
-            }
-        }
-        if evaluation.succeeded, focusAfterStart, let targetID = evaluation.result?.id, !targetID.isEmpty {
-            await focus(target: targetID, timeout: 10)
-        }
-        return evaluation
-    }
-
-    /// 切到海印管理的指定分屏并把 iTerm2 提到前台（尽力而为，不阻断主流程）。
-    func focus(target: String, timeout: TimeInterval = 10) async {
-        guard isAvailable, !target.isEmpty else { return }
-        let executable = executableURL
-        let executor = execute
-        _ = await Task.detached(priority: .utility) {
-            try? executor(executable, DeskCLIBridge.focusArguments(target: target), timeout)
-        }.value
-    }
-
-    // MARK: - 内部实现
-
-    private func runStartOnce(arguments: [String], timeout: TimeInterval) async -> DeskStartEvaluation {
         let executable = executableURL
         let executor = execute
         return await Task.detached(priority: .userInitiated) {
             do {
                 let output = try executor(executable, arguments, timeout)
-                return DeskCLIBridge.evaluateStartResult(
+                return DeskCLIBridge.evaluateInboxResult(
                     exitCode: output.exitCode,
                     stdout: output.stdout,
                     stderr: output.stderr
                 )
             } catch {
-                return DeskStartEvaluation(
+                return DeskInboxEvaluation(
                     succeeded: false,
                     message: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                 )
             }
         }.value
     }
+
+    // MARK: - 内部实现
 
     /// 若本机装了 iTerm2 且尚未运行，主动启动并等待其进入可接收 AppleScript 的状态。
     private static func ensureITermRunning() async -> Bool {

@@ -16,7 +16,7 @@ final class ShareActionTests: XCTestCase {
     }
 
     func testCLIAgentAndLocalActionsDeclareExpectedTargets() {
-        XCTAssertEqual(ShareAction.allCases.count, 7)
+        XCTAssertEqual(ShareAction.allCases.count, 8)
         XCTAssertEqual(ShareAction.codex.targetBundleIdentifiers, ["com.googlecode.iterm2", "com.apple.Terminal", "com.openai.codex"])
         XCTAssertEqual(ShareAction.claudeCode.targetBundleIdentifiers, ["com.googlecode.iterm2", "com.apple.Terminal", "com.anthropic.claudefordesktop"])
         XCTAssertEqual(ShareAction.agy.targetBundleIdentifiers, ["com.googlecode.iterm2", "com.apple.Terminal"])
@@ -24,6 +24,17 @@ final class ShareActionTests: XCTestCase {
         XCTAssertNil(ShareAction.folder.targetBundleIdentifier)
         XCTAssertNil(ShareAction.collect.targetBundleIdentifier)
         XCTAssertNil(ShareAction.custom.targetBundleIdentifier)
+    }
+
+    func testHaiyinIsItsOwnEntryAndNotACLIAgent() throws {
+        XCTAssertNil(ShareAction.haiyin.targetBundleIdentifier)
+        XCTAssertFalse(ShareAction.haiyin.isCLIAgent)
+        XCTAssertTrue(ShareAction.haiyin.needsIntent)
+        XCTAssertNil(AgentID.matching(ShareAction.haiyin))
+        XCTAssertEqual(ShareAction.haiyin.bundleIdentifierSuffix, "ShareHaiyin")
+        let data = try JSONEncoder().encode(ShareAction.haiyin)
+        XCTAssertEqual(String(data: data, encoding: .utf8), "\"haiyin\"")
+        XCTAssertEqual(try JSONDecoder().decode(ShareAction.self, from: data), .haiyin)
     }
 
     func testLegacyShareActionValuesDecodeGracefully() throws {

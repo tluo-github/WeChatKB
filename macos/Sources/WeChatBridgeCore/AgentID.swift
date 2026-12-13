@@ -80,7 +80,7 @@ public enum AgentID: String, Codable, CaseIterable, Hashable, Identifiable, Send
         case .codex: return .codex
         case .claudeCode: return .claudeCode
         case .agy: return .agy
-        case .folder, .collect, .clipboard, .custom: return nil
+        case .folder, .collect, .haiyin, .clipboard, .custom: return nil
         }
     }
 }
