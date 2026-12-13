@@ -376,7 +376,20 @@ final class CollectionAppTests: XCTestCase {
 
     @MainActor
     private func preferences() -> Preferences {
-        let prefs = Preferences(defaults: UserDefaults(suiteName: "wechatbridge-tests-" + UUID().uuidString)!)
+        // A suite named by an absolute path keeps its plist at that path. A
+        // plain name would land in ~/Library/Preferences, and cfprefsd writes
+        // an empty plist back there even after removePersistentDomain, so
+        // every run used to leave one file per test behind.
+        let directory = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("wechatbridge-tests-" + UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let suiteName = directory.appendingPathComponent("prefs").path
+        let defaults = UserDefaults(suiteName: suiteName)!
+        addTeardownBlock {
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let prefs = Preferences(defaults: defaults)
         prefs.historyRetentionDays = 0
         return prefs
     }
