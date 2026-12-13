@@ -174,12 +174,12 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(cliExportMarkdownBeforePaste, forKey: Key.cliExportMarkdownBeforePaste) }
     }
 
-    /// 「转到海印」时由海印开哪个 AI（`desk-cli inbox --agent`）。
+    /// 「到海印处理」时由海印开哪个 AI（`desk-cli inbox --agent`）。
     @Published var haiyinAgent: AgentID {
         didSet { defaults.set(haiyinAgent.rawValue, forKey: Key.haiyinAgent) }
     }
 
-    /// 「转到海印」时要不要弹出海印的技能面板（`desk-cli inbox --pick`）。
+    /// 「到海印处理」时要不要弹出海印的技能面板（`desk-cli inbox --pick`）。
     @Published var haiyinSkillPicking: HaiyinSkillPicking {
         didSet { defaults.set(haiyinSkillPicking.rawValue, forKey: Key.haiyinSkillPicking) }
     }

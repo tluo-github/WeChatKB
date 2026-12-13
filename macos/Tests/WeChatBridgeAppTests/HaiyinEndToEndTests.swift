@@ -8,7 +8,7 @@ import WeChatBridgeCore
 ///     WECHATKB_E2E_HAIYIN=never swift test --filter HaiyinEndToEndTests
 ///
 /// 取值 never / newChat / always 对应技能面板三档；`WECHATKB_E2E_CHAT` 可换群名。
-/// 走的是「转到海印」同一条路：临时导出 → meta.json → 真实 `desk-cli inbox`，
+/// 走的是「到海印处理」同一条路：临时导出 → meta.json → 真实 `desk-cli inbox`，
 /// 会真的在 iTerm2 新开 AI 会话（或弹出海印技能面板）。
 struct HaiyinEndToEndTests {
     private static let mode = ProcessInfo.processInfo.environment["WECHATKB_E2E_HAIYIN"]
@@ -16,7 +16,7 @@ struct HaiyinEndToEndTests {
     /// 与 KnowledgeDeliveryTests 相同的微信导出：三条消息 + 一个附件。
     private let storedZIP = "UEsDBBQAAAgAAMBAJV0fGRySiQAAAIkAAAAQAAAA6IGK5aSp6K6w5b2VLnR4dMK355SyCjIwMjblubQ55pyINeaXpSAwODowNQrkvaDlpb0K56ys5LqM6KGMCgrCt+S5mQoyMDI25bm0OeaciDXml6UgMDg6MDUK5L2g5aW9CuesrOS6jOihjAoKwrfnlLIKMjAyNuW5tDnmnIg15pelIDA4OjA2CmltYWdlcy9waG90by5wbmcKUEsDBBQAAAAAAMBAJV2KfiaRIAAAACAAAAAQAAAAaW1hZ2VzL3Bob3RvLnBuZwABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fUEsBAhQDFAAACAAAwEAlXR8ZHJKJAAAAiQAAABAAAAAAAAAAAAAAAIABAAAAAOiBiuWkqeiusOW9lS50eHRQSwECFAMUAAAAAADAQCVdin4mkSAAAAAgAAAAEAAAAAAAAAAAAAAAgAG3AAAAaW1hZ2VzL3Bob3RvLnBuZ1BLBQYAAAAAAgACAHwAAAAFAQAAAAA="
 
-    @Test("联调：转到海印（真实 desk-cli）", .enabled(if: mode != nil))
+    @Test("联调：到海印处理（真实 desk-cli）", .enabled(if: mode != nil))
     func handOffToRealHaiyin() async throws {
         let picking = HaiyinSkillPicking(rawValue: Self.mode ?? "") ?? .never
         let chat = ProcessInfo.processInfo.environment["WECHATKB_E2E_CHAT"] ?? "微信流联调测试群"

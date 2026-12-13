@@ -183,7 +183,7 @@ struct EntriesPane: View {
         }
     }
 
-    /// 「转到海印」只有两样可调：开哪个 AI、要不要弹技能面板。技能本身在海印里维护。
+    /// 「到海印处理」只有两样可调：开哪个 AI、要不要弹技能面板。技能本身在海印里维护。
     private var haiyinSettings: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             VStack(spacing: 0) {
@@ -300,7 +300,7 @@ private enum EntryConfiguration: String, Identifiable {
         switch self {
         case .folder: L10n.text("Markdown 知识库设置")
         case .cli: L10n.text("终端 CLI 转发设置")
-        case .haiyin: L10n.text("「转到海印」设置")
+        case .haiyin: L10n.text("「到海印处理」设置")
         case .custom: L10n.text("「发送到自定义」的应用")
         }
     }

@@ -69,7 +69,7 @@ final class ActionRunner {
                     return
                 }
                 let context = await self.sceneCoordinator.prepare(
-                    // 「转到海印」不用场景：选技能、写提示词全归海印。
+                    // 「到海印处理」不用场景：选技能、写提示词全归海印。
                     enabled: arrival.action != .folder
                         && arrival.action != .haiyin
                         && !self.preferences.scenes.enabledScenes.isEmpty,
@@ -350,7 +350,7 @@ final class ActionRunner {
         }
     }
 
-    /// 「转到海印」：把这批聊天导出成 Markdown + 附件，交给海印收件（`desk-cli inbox`）。
+    /// 「到海印处理」：把这批聊天导出成 Markdown + 附件，交给海印收件（`desk-cli inbox`）。
     /// 选技能、定工作目录、写开场白、开会话、切前台全由海印做；微信流只交文件和聊天信息。
     /// 海印失败或超时：改存进 Markdown 知识库，把 `.md` 路径放进剪贴板兜底。
     private func deliverToHaiyin(

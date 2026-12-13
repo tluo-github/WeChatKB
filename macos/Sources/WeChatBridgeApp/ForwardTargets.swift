@@ -158,15 +158,15 @@ final class ForwardTargets: ObservableObject {
     /// Built-ins first, then the user's own in the order they arranged them.
     /// 「海印」只在本机装了海印（找得到 `desk-cli`）时出现。
     var destinations: [ForwardDestination] {
-        var builtIns = [
-            ForwardDestination(action: .folder, target: nil),
+        var builtIns = [ForwardDestination(action: .folder, target: nil)]
+        if DeskCLIRunner().isAvailable {
+            builtIns.append(ForwardDestination(action: .haiyin, target: nil))
+        }
+        builtIns += [
             ForwardDestination(action: .codex, target: nil),
             ForwardDestination(action: .claudeCode, target: nil),
             ForwardDestination(action: .agy, target: nil),
         ]
-        if DeskCLIRunner().isAvailable {
-            builtIns.append(ForwardDestination(action: .haiyin, target: nil))
-        }
         return builtIns + targets.map { ForwardDestination(action: .custom, target: $0) }
     }
 

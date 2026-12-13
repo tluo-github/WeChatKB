@@ -15,7 +15,7 @@ public enum DeskTool: String, Codable, Hashable, CaseIterable, Sendable {
     }
 }
 
-/// 「转到海印」时要不要弹出海印的技能选择面板（对应 `desk-cli inbox --pick`）。
+/// 「到海印处理」时要不要弹出海印的技能选择面板（对应 `desk-cli inbox --pick`）。
 public enum HaiyinSkillPicking: String, Codable, CaseIterable, Hashable, Sendable {
     /// 从不弹：交给海印的群名记忆，记忆没有就让 AI 自己选。
     case never

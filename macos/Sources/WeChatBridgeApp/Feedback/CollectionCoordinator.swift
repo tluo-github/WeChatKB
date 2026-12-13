@@ -61,7 +61,7 @@ final class CollectionCoordinator: ObservableObject {
     var chosenDestination: ForwardDestination? { destinations.first { $0.id == selection } }
     var isFileDestination: Bool { selection == "copy" || selection == "pickFolder" || chosenDestination?.action == .folder }
     var scenes: [WeChatScene] {
-        // 「转到海印」不用场景：选技能归海印。
+        // 「到海印处理」不用场景：选技能归海印。
         guard !isFileDestination, chosenDestination?.action != .haiyin else { return [] }
         let agent = chosenDestination.flatMap { destination -> AgentID? in
             if let byAction = AgentID.matching(destination.action) { return byAction }

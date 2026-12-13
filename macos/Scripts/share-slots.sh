@@ -14,11 +14,11 @@
 APP_BUNDLE_NAME="${APP_BUNDLE_NAME:-微信流.app}"
 SHARE_SLOTS=(
 	"Folder|WeChatBridgeShareFolder|ShareFolder|folder|导出 Markdown"
+	"Haiyin|WeChatBridgeShareHaiyin|ShareHaiyin|haiyin|到海印处理"
 	"Collection|WeChatBridgeShareCollection|ShareCollection|collect|分批收集到微信流"
 	"Codex|WeChatBridgeShareCodex|ShareCodex|codex|发给 Codex"
 	"ClaudeCode|WeChatBridgeShareClaudeCode|ShareClaudeCode|claudeCode|发给 Claude Code"
 	"Agy|WeChatBridgeShareAgy|ShareAgy|agy|发给 agy"
-	"Haiyin|WeChatBridgeShareHaiyin|ShareHaiyin|haiyin|转到海印"
 	"Clipboard|WeChatBridgeShareClipboard|ShareClipboard|clipboard|复制到剪贴板"
 	"Custom|WeChatBridgeShareCustom|ShareCustom|custom|发送到自定义"
 )

@@ -9,6 +9,9 @@ public enum ShareAction: String, Codable, Sendable, CaseIterable {
     /// Export standard Markdown + unpacked attachments + original archive into
     /// the configured knowledge-base folder, organized by chat name.
     case folder
+    /// Hand the chat to 海印 (`desk-cli inbox`), which picks the skill,
+    /// the working folder and opens a dedicated AI session.
+    case haiyin
     /// Retain this batch for a multi-batch collection (>100 messages).
     case collect
     /// Forward to Codex (CLI in iTerm2/Terminal, or configured app).
@@ -17,9 +20,6 @@ public enum ShareAction: String, Codable, Sendable, CaseIterable {
     case claudeCode
     /// Forward to agy (CLI in iTerm2/Terminal, or configured app).
     case agy
-    /// Hand the chat to 海印 (`desk-cli inbox`), which picks the skill,
-    /// the working folder and opens a dedicated AI session.
-    case haiyin
     /// Put the files on the clipboard and stop there.
     case clipboard
     /// Ask which custom app or terminal to forward to.
@@ -115,7 +115,7 @@ public enum ShareAction: String, Codable, Sendable, CaseIterable {
         case .codex: return L10n.text("发给 Codex")
         case .claudeCode: return L10n.text("发给 Claude Code")
         case .agy: return L10n.text("发给 agy")
-        case .haiyin: return L10n.text("转到海印")
+        case .haiyin: return L10n.text("到海印处理")
         case .clipboard: return L10n.text("复制到剪贴板")
         case .custom: return L10n.text("发送到自定义")
         }

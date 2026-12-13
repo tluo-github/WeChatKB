@@ -1,6 +1,6 @@
 import Foundation
 
-/// 「转到海印」前的准备：在临时目录里把这一批单独导出成 Markdown + `attachments/`
+/// 「到海印处理」前的准备：在临时目录里把这一批单独导出成 Markdown + `attachments/`
 /// （只含这次转发的消息和附件，不带知识库里同名聊天的历史），再写好 `--meta` 用的 `meta.json`。
 ///
 /// 海印收件会把文件复制进自己的 `~/Documents/海印/inbox/`，命令返回后临时目录即可删除。
