@@ -592,6 +592,7 @@
 "调用海印（desk-cli）超时（%d 秒）。" = "Haiyin (desk-cli) timed out after %d seconds.";
 
 /* 到海印处理（desk-cli inbox） */
+"微信聊天-%@" = "WeChat Chat-%@";
 "海印" = "Haiyin";
 "到海印处理" = "Hand Off to Haiyin";
 "微信聊天" = "WeChat chat";

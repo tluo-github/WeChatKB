@@ -130,7 +130,7 @@ enum WeChatTitleReader {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    private static func recognize(_ image: CGImage) -> [String]? {
+    private static func recognize(_ image: CGImage) -> [GroupTitleParser.Line]? {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["zh-Hans", "en-US"]
@@ -147,6 +147,14 @@ enum WeChatTitleReader {
                 }
                 return lhs.boundingBox.minX < rhs.boundingBox.minX
             }
-            .compactMap { $0.topCandidates(1).first?.string }
+            .compactMap { observation in
+                observation.topCandidates(1).first.map {
+                    GroupTitleParser.Line(
+                        text: $0.string,
+                        minX: Double(observation.boundingBox.minX),
+                        midY: Double(observation.boundingBox.midY)
+                    )
+                }
+            }
     }
 }

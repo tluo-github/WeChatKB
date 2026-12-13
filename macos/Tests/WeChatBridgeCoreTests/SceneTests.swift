@@ -282,6 +282,45 @@ final class SceneTests: XCTestCase {
         XCTAssertFalse(GroupTitleParser.isPlausibleName(String(repeating: "长", count: 31)))
     }
 
+    /// 照微信 4.2.1 实测的标题截图版面：最上面一排左边是搜索框、中间是聊天标题、右边是图标；
+    /// 下面是聊天列表（名字、时间）、时间条和消息正文。
+    private func wechatHeader(title: String) -> [GroupTitleParser.Line] {
+        [
+            .init(text: "Q 搜索", minX: 0.09, midY: 0.79),
+            .init(text: "文件传输助手", minX: 0.13, midY: 0.47),
+            .init(text: "［图片］", minX: 0.14, midY: 0.32),
+            .init(text: "18:39", minX: 0.30, midY: 0.47),
+            .init(text: "10.00", minX: 0.30, midY: 0.03),
+            .init(text: title, minX: 0.36, midY: 0.81),
+            .init(text: "G", minX: 0.91, midY: 0.81),
+            .init(text: "•••", minX: 0.95, midY: 0.81),
+            .init(text: "“某某”与群里其他人都不是朋友关系，请注意隐私安全", minX: 0.46, midY: 0.56),
+            .init(text: "11月19日 21:13", minX: 0.62, midY: 0.30),
+        ]
+    }
+
+    func testGroupTitleParserReadsTheChatTitleFromTheTopRowOnly() {
+        XCTAssertEqual(GroupTitleParser.parse(wechatHeader(title: "测试家长群（39）")),
+                       GroupTitleParser.Title(name: "测试家长群", memberCount: 39))
+        // 私聊标题很短，以前会被更长的「11月19日 21:13」「文件传输助手」抢走。
+        XCTAssertEqual(GroupTitleParser.parse(wechatHeader(title: "重啓"))?.name, "重啓")
+        XCTAssertEqual(GroupTitleParser.parse(wechatHeader(title: "西瓜虫"))?.name, "西瓜虫")
+        // 最上面一排没读出标题：宁可没有，也不拿下面的列表或时间凑数。
+        let noTitle = wechatHeader(title: "").filter { !$0.text.isEmpty }
+        XCTAssertNil(GroupTitleParser.parse(noTitle))
+    }
+
+    func testGroupTitleParserRejectsTimesSearchAndIcons() {
+        for text in ["18:39", "10.00", "11月19日 21:13", "昨天 08:05", "星期三", "2026/12/13", "下午 3:20",
+                     "Q 搜索", "搜索", "Search", "•••", "…"] {
+            XCTAssertFalse(GroupTitleParser.isPlausibleName(text), text)
+        }
+        XCTAssertNil(GroupTitleParser.parse(["18:39", "Q 搜索"]))
+        XCTAssertEqual(GroupTitleParser.parse(["11月19日 21:13", "西瓜虫"])?.name, "西瓜虫")
+        XCTAssertTrue(GroupTitleParser.isPlausibleName("G"))
+        XCTAssertTrue(GroupTitleParser.isPlausibleName("2026届3班"))
+    }
+
     func testDefaultSceneRequiresExplicitSelection() {
         let scene = WeChatScene(
             name: "客户复盘",

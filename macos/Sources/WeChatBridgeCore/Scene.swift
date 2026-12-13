@@ -598,41 +598,95 @@ public enum GroupTitleParser {
         }
     }
 
-    /// 像不像一个群名或聊天人。看图识字读微信标题栏时，转发面板开着会把消息正文也读进来
-    /// （曾把「NO_PROXY=localhost,…」「-不联网，材料只留在本机；…」当成群名建了文件夹），
-    /// 这类行一律不要：太长、带换行、以列表符号开头、或带句子/命令里才有的符号。
+    /// 识别出的一行字和它在标题截图里的位置（Vision 的归一化坐标：x 从左到右，y 从下到上）。
+    public struct Line: Equatable, Sendable {
+        public let text: String
+        public let minX: Double
+        public let midY: Double
+
+        public init(text: String, minX: Double, midY: Double) {
+            self.text = text
+            self.minX = minX
+            self.midY = midY
+        }
+    }
+
+    /// 像不像一个群名或聊天人。看图识字读微信标题栏时，会把消息正文、聊天列表里的时间、
+    /// 搜索框、右上角图标也读进来（曾把「NO_PROXY=localhost,…」「18:39」「11月19日 21:13」当成群名），
+    /// 这类行一律不要。
     public static func isPlausibleName(_ raw: String) -> Bool {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 30 else { return false }
         if name.contains(where: \.isNewline) { return false }
         if let first = name.first, "-•*#>·`".contains(first) { return false }
         let sentenceMarks: Set<Character> = ["=", "；", ";", "。", "：", "`", "|"]
-        return !name.contains(where: sentenceMarks.contains)
+        if name.contains(where: sentenceMarks.contains) { return false }
+        // 至少要有一个字母或汉字（排除「•••」「…」这种图标）。
+        guard name.contains(where: { $0.isLetter }) else { return false }
+        return !isTimestamp(name) && !isSearchField(name)
     }
 
+    /// 「18:39」「10.00」「11月19日 21:13」「昨天 08:05」「星期三」「2026/12/13」这类时间。
+    static func isTimestamp(_ text: String) -> Bool {
+        let patterns = [
+            #"^\d{1,2}[:：.]\d{2}$"#,
+            #"^(\d{2,4}年)?\d{1,2}月\d{1,2}日(\s*\d{1,2}[:：.]\d{2})?$"#,
+            #"^(昨天|前天|今天|星期.|周.)(\s*\d{1,2}[:：.]\d{2})?$"#,
+            #"^\d{2,4}[/\-.]\d{1,2}[/\-.]\d{1,2}(\s*\d{1,2}[:：.]\d{2})?$"#,
+            #"^(上午|下午|晚上|凌晨|中午)\s*\d{1,2}[:：.]\d{2}$"#,
+        ]
+        return patterns.contains { text.range(of: $0, options: .regularExpression) != nil }
+    }
+
+    /// 微信左上角的搜索框：「搜索」「Q 搜索」「Search」。
+    static func isSearchField(_ text: String) -> Bool {
+        let stripped = text.replacingOccurrences(of: #"^[Qq🔍]\s*"#, with: "", options: .regularExpression)
+        return ["搜索", "Search", "search"].contains(stripped)
+    }
+
+    /// 只有文字、没有位置时（测试和旧调用）：带「(人数)」的行优先，否则取最长的像名字的一行。
     public static func parse(_ lines: [String]) -> Title? {
         let candidates = lines.map {
             $0.trimmingCharacters(in: .whitespacesAndNewlines)
         }.filter { !$0.isEmpty }
-
-        // A group title usually carries a member count. Prefer that over
-        // unrelated chrome OCR'd from elsewhere in the same title strip.
-        for line in candidates {
-            let range = NSRange(line.startIndex..<line.endIndex, in: line)
-            if let match = try? NSRegularExpression(pattern: #"[（(]\s*(\d{1,5})\s*[)）]\s*$"#)
-                .firstMatch(in: line, range: range),
-               let full = Range(match.range(at: 0), in: line),
-               let numberRange = Range(match.range(at: 1), in: line),
-               let count = Int(line[numberRange]) {
-                let name = String(line[..<full.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
-                if isPlausibleName(name) { return Title(name: name, memberCount: count) }
-            }
-        }
+        if let counted = candidates.lazy.compactMap(countedTitle).first { return counted }
         var best: String?
         for line in candidates where isPlausibleName(line) && (best == nil || line.count > best!.count) {
             best = line
         }
         return best.map { Title(name: $0, memberCount: nil) }
+    }
+
+    /// 带位置时：微信 4 的聊天标题总在截图最上面一排、聊天列表右边；同一排左边是搜索框，
+    /// 右边是图标。只在最上面一排里找，不再从下面的聊天列表、时间条、消息正文里挑最长的一行。
+    /// 最上面一排找不到像名字的，就返回 nil，交给调用方按发送人或时间起名。
+    public static func parse(_ lines: [Line]) -> Title? {
+        let candidates = lines
+            .map { Line(text: $0.text.trimmingCharacters(in: .whitespacesAndNewlines), minX: $0.minX, midY: $0.midY) }
+            .filter { !$0.text.isEmpty }
+        guard let top = candidates.map(\.midY).max() else { return nil }
+        // 右上角那一列（视频、更多）只有图标，标题不会从那里开始。
+        let topRow = candidates
+            .filter { $0.midY >= top - 0.1 && $0.minX < 0.85 }
+            .sorted { $0.minX < $1.minX }
+
+        if let counted = topRow.lazy.compactMap({ countedTitle($0.text) }).first { return counted }
+        let names = topRow.filter { isPlausibleName($0.text) }
+        guard let best = names.max(by: { $0.text.count < $1.text.count }) else { return nil }
+        return Title(name: best.text, memberCount: nil)
+    }
+
+    /// 「华东客户群 (128)」「徐汇田径跳跃组（家长）（39）」→ 名字 + 人数。
+    private static func countedTitle(_ line: String) -> Title? {
+        let range = NSRange(line.startIndex..<line.endIndex, in: line)
+        guard let match = try? NSRegularExpression(pattern: #"[（(]\s*(\d{1,5})\s*[)）]\s*$"#)
+            .firstMatch(in: line, range: range),
+            let full = Range(match.range(at: 0), in: line),
+            let numberRange = Range(match.range(at: 1), in: line),
+            let count = Int(line[numberRange])
+        else { return nil }
+        let name = String(line[..<full.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return isPlausibleName(name) ? Title(name: name, memberCount: count) : nil
     }
 }
 

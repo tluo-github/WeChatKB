@@ -7,7 +7,8 @@ import WeChatBridgeCore
 ///
 ///     WECHATKB_E2E_HAIYIN=never swift test --filter HaiyinEndToEndTests
 ///
-/// 取值 never / newChat / always 对应技能面板三档；`WECHATKB_E2E_CHAT` 可换群名。
+/// 取值 never / newChat / always 对应技能面板三档；`WECHATKB_E2E_CHAT` 可换群名，设成空串模拟读不到群名；
+/// `WECHATKB_E2E_KB` 指定知识库根目录（不设就用临时目录，海印会把临时目录里的材料复制一份）。
 /// 走的是「到海印处理」同一条路：临时导出 → meta.json → 真实 `desk-cli inbox`，
 /// 会真的在 iTerm2 新开 AI 会话（或弹出海印技能面板）。
 struct HaiyinEndToEndTests {
@@ -19,7 +20,9 @@ struct HaiyinEndToEndTests {
     @Test("联调：到海印处理（真实 desk-cli）", .enabled(if: mode != nil))
     func handOffToRealHaiyin() async throws {
         let picking = HaiyinSkillPicking(rawValue: Self.mode ?? "") ?? .never
-        let chat = ProcessInfo.processInfo.environment["WECHATKB_E2E_CHAT"] ?? "微信流联调测试群"
+        let environment = ProcessInfo.processInfo.environment
+        let rawChat = environment["WECHATKB_E2E_CHAT"] ?? "微信流联调测试群"
+        let chat: String? = rawChat.isEmpty ? nil : rawChat
 
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("wechatflow-haiyin-e2e-\(UUID().uuidString)", isDirectory: true)
@@ -30,7 +33,8 @@ struct HaiyinEndToEndTests {
         try #require(Data(base64Encoded: storedZIP)).write(to: zip)
 
         let staging = root.appendingPathComponent("staging", isDirectory: true)
-        let knowledgeBase = root.appendingPathComponent("微信流", isDirectory: true)
+        let knowledgeBase = environment["WECHATKB_E2E_KB"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? root.appendingPathComponent("微信流", isDirectory: true)
         try FileManager.default.createDirectory(at: knowledgeBase, withIntermediateDirectories: true)
         let handoff = try HaiyinHandoff.prepare(
             urls: [zip],
@@ -54,6 +58,7 @@ struct HaiyinEndToEndTests {
 
         print("E2E desk-cli: \(runner.executableURL.path)")
         print("E2E 参数: \(DeskCLIBridge.inboxArguments(chat: handoff.chat, agent: .claudeCode, picking: picking, metaPath: handoff.metaURL.path, files: handoff.files).joined(separator: " | "))")
+        print("E2E 聊天名: \(handoff.chat)  md: \(handoff.markdownURLs.map(\.path))")
         print("E2E 用时: \(String(format: "%.1f", seconds)) 秒")
         print("E2E 结果: succeeded=\(evaluation.succeeded) pending=\(evaluation.isPending) message=\(evaluation.message ?? "-")")
         if let result = evaluation.result {
