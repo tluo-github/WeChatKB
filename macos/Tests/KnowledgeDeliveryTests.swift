@@ -24,23 +24,26 @@ final class KnowledgeDeliveryTests: XCTestCase {
         return url
     }
 
-    func testHaiyinHandoffExportsOnlyThisBatchAndWritesMeta() throws {
-        // 知识库里已有同名聊天的旧记录：交给海印的临时导出不能带上它。
+    func testHaiyinHandoffUsesLongTermKnowledgeBasePathsAndWritesMeta() throws {
         let staging = root.appendingPathComponent("haiyin-staging", isDirectory: true)
         let handoff = try HaiyinHandoff.prepare(
             urls: [try source()],
             groupName: "项目群",
+            folderPath: destination.path,
+            subfolder: "",
             staging: staging,
             timeZone: try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
         )
 
-        let chatDir = staging.appendingPathComponent("export/项目群", isDirectory: true)
+        // 交给海印的就是知识库里的长期文件，不在临时目录。
+        let chatDir = destination.appendingPathComponent("项目群", isDirectory: true)
         XCTAssertEqual(handoff.chat, "项目群")
-        XCTAssertEqual(handoff.markdownURLs.map(\.lastPathComponent), ["项目群.md"])
+        XCTAssertEqual(handoff.markdownURLs, [chatDir.appendingPathComponent("项目群.md")])
         XCTAssertEqual(
             handoff.files.map { $0.path.replacingOccurrences(of: chatDir.path + "/", with: "") },
             ["项目群.md", "attachments/photo.png", "archives/聊天记录.zip"]
         )
+        XCTAssertTrue(handoff.files.allSatisfy { fm.fileExists(atPath: $0.path) })
 
         XCTAssertEqual(handoff.metaURL, staging.appendingPathComponent("meta.json"))
         let meta = try JSONDecoder().decode(HaiyinInboxMeta.self, from: Data(contentsOf: handoff.metaURL))
@@ -50,16 +53,31 @@ final class KnowledgeDeliveryTests: XCTestCase {
         XCTAssertEqual(meta.senders, ["乙", "甲"].sorted())
         XCTAssertEqual(meta.timeRange?.start, "2026-09-05T08:05:00+08:00")
         XCTAssertEqual(meta.timeRange?.end, "2026-09-05T08:06:00+08:00")
+        // meta.json 不写进知识库。
+        XCTAssertFalse(fm.fileExists(atPath: chatDir.appendingPathComponent("meta.json").path))
     }
 
-    func testHaiyinHandoffFallsBackToTranscriptTitleWithoutGroupName() throws {
+    func testHaiyinHandoffWithoutGroupNameNamesTheChatBySenders() throws {
         let handoff = try HaiyinHandoff.prepare(
             urls: [try source()],
             groupName: nil,
+            folderPath: destination.path,
+            subfolder: "",
             staging: root.appendingPathComponent("haiyin-untitled", isDirectory: true)
         )
-        XCTAssertFalse(handoff.chat.isEmpty)
+        XCTAssertTrue(handoff.chat.hasSuffix("的聊天"), handoff.chat)
         XCTAssertEqual(handoff.chat, handoff.markdownURLs.first?.deletingPathExtension().lastPathComponent)
+    }
+
+    func testHaiyinExportChatNameNeverFallsBackToArchiveName() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let now = Date(timeIntervalSince1970: 1_797_157_800) // 2026-12-13 18:30 +08:00
+        XCTAssertEqual(HaiyinHandoff.exportChatName(groupName: " 西瓜虫 ", senders: [], now: now, timeZone: shanghai), "西瓜虫")
+        XCTAssertNil(HaiyinHandoff.exportChatName(groupName: nil, senders: ["甲"], now: now, timeZone: shanghai))
+        XCTAssertEqual(
+            HaiyinHandoff.exportChatName(groupName: "  ", senders: [], now: now, timeZone: shanghai),
+            "微信聊天-20261213-1830"
+        )
     }
 
     func testFolderDeliveryArchivesByChatNameWithStandardMarkdownAndAttachments() throws {

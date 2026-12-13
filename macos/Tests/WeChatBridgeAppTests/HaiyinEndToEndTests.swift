@@ -24,12 +24,21 @@ struct HaiyinEndToEndTests {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("wechatflow-haiyin-e2e-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        // 不删 root：海印会在这里的知识库文件夹里开 AI；测完手动移进废纸篓。
+        print("E2E 知识库: \(root.path)")
         let zip = root.appendingPathComponent("聊天记录.zip")
         try #require(Data(base64Encoded: storedZIP)).write(to: zip)
 
         let staging = root.appendingPathComponent("staging", isDirectory: true)
-        let handoff = try HaiyinHandoff.prepare(urls: [zip], groupName: chat, staging: staging)
+        let knowledgeBase = root.appendingPathComponent("微信流", isDirectory: true)
+        try FileManager.default.createDirectory(at: knowledgeBase, withIntermediateDirectories: true)
+        let handoff = try HaiyinHandoff.prepare(
+            urls: [zip],
+            groupName: chat,
+            folderPath: knowledgeBase.path,
+            subfolder: "",
+            staging: staging
+        )
         let runner = DeskCLIRunner()
         #expect(runner.isAvailable)
 
@@ -54,13 +63,12 @@ struct HaiyinEndToEndTests {
 
         #expect(evaluation.succeeded)
         #expect(seconds < 15)
-        if let inboxDir = evaluation.result?.inboxDir {
-            let dir = URL(fileURLWithPath: inboxDir, isDirectory: true)
-            let mdName = handoff.markdownURLs[0].lastPathComponent
-            #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent(mdName).path))
-            #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("attachments/photo.png").path))
-            #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("archives/聊天记录.zip").path))
-            #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("manifest.json").path))
+        // 海印不再复制：inboxDir 就是 md 所在文件夹，AI 在那里开。
+        if !evaluation.isPending, let inboxDir = evaluation.result?.inboxDir {
+            #expect(
+                URL(fileURLWithPath: inboxDir).resolvingSymlinksInPath().path
+                    == handoff.markdownURLs[0].deletingLastPathComponent().resolvingSymlinksInPath().path
+            )
         }
     }
 }

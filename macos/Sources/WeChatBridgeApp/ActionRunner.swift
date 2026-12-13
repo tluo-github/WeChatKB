@@ -350,8 +350,8 @@ final class ActionRunner {
         }
     }
 
-    /// 「到海印处理」：先照常存进 Markdown 知识库（`~/Documents/微信流`，含原始导出包），
-    /// 再把这一批单独导出一份交给海印收件（`desk-cli inbox`）。
+    /// 「到海印处理」：先照常存进 Markdown 知识库（`~/Documents/微信流/<聊天名>/`，含原始导出包），
+    /// 再把知识库里的**长期路径**交给海印（`desk-cli inbox`），命令返回后这些文件原样保留。
     /// 选技能、定工作目录、写开场白、开会话、切前台全由海印做；微信流只交文件和聊天信息。
     /// 海印失败或超时：把知识库里的 `.md` 路径放进剪贴板兜底。
     private func deliverToHaiyin(
@@ -359,25 +359,25 @@ final class ActionRunner {
         context: SceneCoordinator.Selection
     ) async {
         preferences.migrateExportFolderIfNeeded()
-        let durableNotes = (try? KnowledgeDelivery.deliver(
-            urls: arrival.urls,
-            folderPath: preferences.folderDeliveryPath,
-            subfolder: preferences.folderDeliverySubfolder,
-            chatName: context.groupName,
-            sceneName: nil
-        )) ?? []
-        let fallbackPlan: [PastePayload] = durableNotes.isEmpty
-            ? [.files(arrival.urls)]
-            : PastePlan.make(urls: durableNotes, pathOnly: true, prompt: nil)
-
+        // 只有 meta.json 放临时目录，命令返回后删；聊天文件都在知识库里长期保留。
         let staging = FileManager.default.temporaryDirectory
             .appendingPathComponent("wechatflow-haiyin-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: staging) }
 
         let urls = arrival.urls
         let groupName = context.groupName
+        let folderPath = preferences.folderDeliveryPath
+        let subfolder = preferences.folderDeliverySubfolder
         let prepared: Result<HaiyinHandoff, Error> = await Task.detached(priority: .userInitiated) {
-            Result { try HaiyinHandoff.prepare(urls: urls, groupName: groupName, staging: staging) }
+            Result {
+                try HaiyinHandoff.prepare(
+                    urls: urls,
+                    groupName: groupName,
+                    folderPath: folderPath,
+                    subfolder: subfolder,
+                    staging: staging
+                )
+            }
         }.value
 
         let handoff: HaiyinHandoff
@@ -388,11 +388,11 @@ final class ActionRunner {
             fallBack(
                 arrival,
                 message: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription,
-                plan: fallbackPlan,
                 targetNameOverride: ShareAction.haiyin.targetDisplayName
             )
             return
         }
+        let fallbackPlan = PastePlan.make(urls: handoff.markdownURLs, pathOnly: true, prompt: nil)
 
         let evaluation = await deskCLIRunner.submitInbox(
             chat: handoff.chat,

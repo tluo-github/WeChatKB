@@ -1,9 +1,9 @@
 import Foundation
 
-/// 「到海印处理」前的准备：在临时目录里把这一批单独导出成 Markdown + `attachments/`
-/// （只含这次转发的消息和附件，不带知识库里同名聊天的历史），再写好 `--meta` 用的 `meta.json`。
+/// 「到海印处理」前的准备：先照常存进 Markdown 知识库（`<知识库>/<子文件夹>/<聊天名>/`，含 `attachments/`
+/// 与原始导出包 `archives/`），再把这些**长期路径**交给海印；海印不再复制，直接在 md 所在文件夹开 AI。
 ///
-/// 海印收件会把文件复制进自己的 `~/Documents/海印/inbox/`，命令返回后临时目录即可删除。
+/// `meta.json` 写在临时目录，命令返回后删除（海印在返回前读完，`pending` 也一样）。
 /// 这里只记路径和数量，不读、不回显聊天正文。
 public struct HaiyinHandoff: Equatable, Sendable {
     public let chat: String
@@ -15,24 +15,31 @@ public struct HaiyinHandoff: Equatable, Sendable {
     public static func prepare(
         urls: [URL],
         groupName: String?,
+        folderPath: String,
+        subfolder: String,
         staging: URL,
+        now: Date = Date(),
         timeZone: TimeZone = .current
     ) throws -> HaiyinHandoff {
-        let exportRoot = staging.appendingPathComponent("export", isDirectory: true)
-        try FileManager.default.createDirectory(at: exportRoot, withIntermediateDirectories: true)
+        let insights = (try? WeChatBatchInsightsReader.read(urls: urls)) ?? WeChatBatchInsights()
+        let exportName = exportChatName(
+            groupName: groupName,
+            senders: insights.senders,
+            now: now,
+            timeZone: timeZone
+        )
 
         let notes = try KnowledgeDelivery.deliver(
             urls: urls,
-            folderPath: exportRoot.path,
-            subfolder: "",
-            chatName: groupName,
+            folderPath: folderPath,
+            subfolder: subfolder,
+            chatName: exportName,
             sceneName: nil
         )
         let markdownURLs = notes.filter { $0.pathExtension.lowercased() == "md" }
         guard !markdownURLs.isEmpty else { throw KnowledgeDelivery.Failure.unreadableArchive }
 
-        let chat = DeskCLIBridge.chatName(groupName: groupName, markdownURLs: markdownURLs)
-        let insights = (try? WeChatBatchInsightsReader.read(urls: urls)) ?? WeChatBatchInsights()
+        let chat = DeskCLIBridge.chatName(groupName: exportName, markdownURLs: markdownURLs)
         let meta = HaiyinInboxMeta(
             chat: chat,
             start: insights.start,
@@ -41,6 +48,7 @@ public struct HaiyinHandoff: Equatable, Sendable {
             messageCount: insights.messageCount,
             timeZone: timeZone
         )
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         let metaURL = staging.appendingPathComponent("meta.json", isDirectory: false)
         try meta.encoded().write(to: metaURL, options: .atomic)
 
@@ -51,5 +59,25 @@ public struct HaiyinHandoff: Equatable, Sendable {
             metaURL: metaURL,
             meta: meta
         )
+    }
+
+    /// 存进知识库用的聊天名：读到群名就用；读不到但聊天记录里有发送人，交给 `MarkdownNote.title`
+    /// 起「甲与乙的聊天」这类名字；连发送人都没有，用「微信聊天-<年月日-时分>」，
+    /// 绝不拿消息正文或「Zip归档」这种压缩包名当聊天名。
+    public static func exportChatName(
+        groupName: String?,
+        senders: Set<String>,
+        now: Date,
+        timeZone: TimeZone = .current
+    ) -> String? {
+        if let name = groupName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            return name
+        }
+        if !senders.isEmpty { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "yyyyMMdd-HHmm"
+        return L10n.format("微信聊天-%@", formatter.string(from: now))
     }
 }

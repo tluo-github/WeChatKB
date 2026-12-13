@@ -52,7 +52,8 @@ enum WeChatTitleReader {
 
             if let identifier = attribute(element, kAXIdentifierAttribute) as? String {
                 if identifier == "current_chat_name_label",
-                   let name = nonEmpty(attribute(element, kAXValueAttribute) as? String) {
+                   let name = nonEmpty(attribute(element, kAXValueAttribute) as? String),
+                   GroupTitleParser.isPlausibleName(name) {
                     return GroupTitleParser.Title(name: name, memberCount: memberCount)
                 }
                 if identifier == "current_chat_count_label",

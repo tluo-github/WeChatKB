@@ -267,6 +267,21 @@ final class SceneTests: XCTestCase {
         )
     }
 
+    func testGroupTitleParserRejectsMessageTextReadFromTheShareSheet() {
+        // 两次真实出过的错：转发面板开着，看图识字把消息正文当成了群名。
+        XCTAssertNil(GroupTitleParser.parse(["NO_PROXY=localhost,127.0.0.1，：：1 command claude"]))
+        XCTAssertNil(GroupTitleParser.parse(["-不联网，材料只留在本机；不读取、也不回显文件内容到"]))
+        XCTAssertEqual(
+            GroupTitleParser.parse(["西瓜虫", "-不联网，材料只留在本机；不读取、也不回显文件内容到日志"])?.name,
+            "西瓜虫"
+        )
+        XCTAssertEqual(GroupTitleParser.parse(["梅园26级六年级2班 (75)"])?.name, "梅园26级六年级2班")
+        XCTAssertTrue(GroupTitleParser.isPlausibleName("🌏信息沟通群🌏"))
+        XCTAssertTrue(GroupTitleParser.isPlausibleName("徐汇田径跳跃组（家长）"))
+        XCTAssertFalse(GroupTitleParser.isPlausibleName("第一行\n第二行"))
+        XCTAssertFalse(GroupTitleParser.isPlausibleName(String(repeating: "长", count: 31)))
+    }
+
     func testDefaultSceneRequiresExplicitSelection() {
         let scene = WeChatScene(
             name: "客户复盘",

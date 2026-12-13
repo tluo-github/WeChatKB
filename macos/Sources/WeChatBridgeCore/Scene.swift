@@ -598,6 +598,18 @@ public enum GroupTitleParser {
         }
     }
 
+    /// 像不像一个群名或聊天人。看图识字读微信标题栏时，转发面板开着会把消息正文也读进来
+    /// （曾把「NO_PROXY=localhost,…」「-不联网，材料只留在本机；…」当成群名建了文件夹），
+    /// 这类行一律不要：太长、带换行、以列表符号开头、或带句子/命令里才有的符号。
+    public static func isPlausibleName(_ raw: String) -> Bool {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 30 else { return false }
+        if name.contains(where: \.isNewline) { return false }
+        if let first = name.first, "-•*#>·`".contains(first) { return false }
+        let sentenceMarks: Set<Character> = ["=", "；", ";", "。", "：", "`", "|"]
+        return !name.contains(where: sentenceMarks.contains)
+    }
+
     public static func parse(_ lines: [String]) -> Title? {
         let candidates = lines.map {
             $0.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -613,11 +625,11 @@ public enum GroupTitleParser {
                let numberRange = Range(match.range(at: 1), in: line),
                let count = Int(line[numberRange]) {
                 let name = String(line[..<full.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !name.isEmpty { return Title(name: name, memberCount: count) }
+                if isPlausibleName(name) { return Title(name: name, memberCount: count) }
             }
         }
         var best: String?
-        for line in candidates where best == nil || line.count > best!.count {
+        for line in candidates where isPlausibleName(line) && (best == nil || line.count > best!.count) {
             best = line
         }
         return best.map { Title(name: $0, memberCount: nil) }
