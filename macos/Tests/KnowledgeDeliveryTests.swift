@@ -39,9 +39,8 @@ final class KnowledgeDeliveryTests: XCTestCase {
         XCTAssertEqual(handoff.markdownURLs.map(\.lastPathComponent), ["项目群.md"])
         XCTAssertEqual(
             handoff.files.map { $0.path.replacingOccurrences(of: chatDir.path + "/", with: "") },
-            ["项目群.md", "attachments/photo.png"]
+            ["项目群.md", "attachments/photo.png", "archives/聊天记录.zip"]
         )
-        XCTAssertFalse(handoff.files.contains { $0.path.contains("/archives/") })
 
         XCTAssertEqual(handoff.metaURL, staging.appendingPathComponent("meta.json"))
         let meta = try JSONDecoder().decode(HaiyinInboxMeta.self, from: Data(contentsOf: handoff.metaURL))

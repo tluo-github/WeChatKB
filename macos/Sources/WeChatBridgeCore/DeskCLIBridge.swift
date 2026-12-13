@@ -246,8 +246,9 @@ public enum DeskCLIBridge {
         return candidates.first(where: isExecutable) ?? candidates[0]
     }
 
-    /// 交给海印的文件：每个 `.md`，再加它同级 `attachments/` 里的全部文件（含子目录，按路径排序）。
-    /// 海印收件时会保留 `attachments/` 这一层，Markdown 里的图片链接不会断。
+    /// 交给海印的文件：每个 `.md`，再加它同级 `attachments/`（图片等附件）和 `archives/`（原始微信导出包）
+    /// 里的全部文件（含子目录，按路径排序）。海印收件时按公共前缀保留这两层，
+    /// Markdown 里的图片链接和开头的原始导出包链接都不会断。
     public static func inboxFiles(
         markdownURLs: [URL],
         attachmentFiles: (URL) -> [URL] = DeskCLIBridge.regularFiles(under:)
@@ -261,12 +262,14 @@ public enum DeskCLIBridge {
         }
         for markdown in markdownURLs where markdown.pathExtension.lowercased() == "md" {
             add(markdown)
-            let attachments = markdown
-                .deletingLastPathComponent()
-                .appendingPathComponent(MarkdownNote.attachmentsDirectoryName, isDirectory: true)
-            attachmentFiles(attachments)
-                .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-                .forEach(add)
+            for folder in [MarkdownNote.attachmentsDirectoryName, MarkdownNote.archivesDirectoryName] {
+                let sibling = markdown
+                    .deletingLastPathComponent()
+                    .appendingPathComponent(folder, isDirectory: true)
+                attachmentFiles(sibling)
+                    .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+                    .forEach(add)
+            }
         }
         return result
     }
