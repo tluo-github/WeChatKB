@@ -350,13 +350,26 @@ final class ActionRunner {
         }
     }
 
-    /// 「到海印处理」：把这批聊天导出成 Markdown + 附件，交给海印收件（`desk-cli inbox`）。
+    /// 「到海印处理」：先照常存进 Markdown 知识库（`~/Documents/微信流`，含原始导出包），
+    /// 再把这一批单独导出一份交给海印收件（`desk-cli inbox`）。
     /// 选技能、定工作目录、写开场白、开会话、切前台全由海印做；微信流只交文件和聊天信息。
-    /// 海印失败或超时：改存进 Markdown 知识库，把 `.md` 路径放进剪贴板兜底。
+    /// 海印失败或超时：把知识库里的 `.md` 路径放进剪贴板兜底。
     private func deliverToHaiyin(
         _ arrival: ArrivedBatch,
         context: SceneCoordinator.Selection
     ) async {
+        preferences.migrateExportFolderIfNeeded()
+        let durableNotes = (try? KnowledgeDelivery.deliver(
+            urls: arrival.urls,
+            folderPath: preferences.folderDeliveryPath,
+            subfolder: preferences.folderDeliverySubfolder,
+            chatName: context.groupName,
+            sceneName: nil
+        )) ?? []
+        let fallbackPlan: [PastePayload] = durableNotes.isEmpty
+            ? [.files(arrival.urls)]
+            : PastePlan.make(urls: durableNotes, pathOnly: true, prompt: nil)
+
         let staging = FileManager.default.temporaryDirectory
             .appendingPathComponent("wechatflow-haiyin-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: staging) }
@@ -375,6 +388,7 @@ final class ActionRunner {
             fallBack(
                 arrival,
                 message: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription,
+                plan: fallbackPlan,
                 targetNameOverride: ShareAction.haiyin.targetDisplayName
             )
             return
@@ -408,18 +422,7 @@ final class ActionRunner {
             return
         }
 
-        // 兜底：存进 Markdown 知识库（临时导出马上就删），把 .md 路径放进剪贴板。
-        preferences.migrateExportFolderIfNeeded()
-        let durableNotes = (try? KnowledgeDelivery.deliver(
-            urls: arrival.urls,
-            folderPath: preferences.folderDeliveryPath,
-            subfolder: preferences.folderDeliverySubfolder,
-            chatName: context.groupName,
-            sceneName: nil
-        )) ?? []
-        let plan: [PastePayload] = durableNotes.isEmpty
-            ? [.files(arrival.urls)]
-            : PastePlan.make(urls: durableNotes, pathOnly: true, prompt: nil)
+        // 兜底：知识库里的 .md 路径放进剪贴板（临时导出马上就删）。
         let detail = evaluation.message?.trimmingCharacters(in: .whitespacesAndNewlines)
         let failureMessage: String
         if let detail, !detail.isEmpty {
@@ -430,7 +433,7 @@ final class ActionRunner {
         fallBack(
             arrival,
             message: failureMessage,
-            plan: plan,
+            plan: fallbackPlan,
             targetNameOverride: ShareAction.haiyin.targetDisplayName
         )
         await notifier.notifyDeliveryFailed(
