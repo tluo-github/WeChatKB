@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Build the one canonical WeChatBridge release DMG used by GitHub Releases, Sparkle
-# and Homebrew. The source commit and tag must already exist; secrets stay in
-# the login keychain and are referenced only by identity hash / profile name.
+# Build per-architecture WeChatBridge release DMGs (Apple Silicon arm64 and Intel x86_64).
+# No Universal binary is produced. Pass ARCHS=arm64 or ARCHS=x86_64 to build a single slice.
+# The source commit and tag must already exist; secrets stay in the login keychain
+# and are referenced only by identity hash / profile name.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,8 +21,12 @@ REQUIRE_CLEAN="${REQUIRE_CLEAN:-1}"
 REPOSITORY_SLUG="${REPOSITORY_SLUG:-tluo-github/WeChatKB}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-WeChatKB-Notary}"
 APP="$ROOT/dist/$APP_BUNDLE_NAME"
-APP_ZIP="$ROOT/dist/WeChatKB-$VERSION.app.zip"
-DMG="$ROOT/dist/WeChatKB-$VERSION-macOS13-Universal.dmg"
+
+read -r -a ARCH_LIST <<< "$ARCHS"
+if [ "${#ARCH_LIST[@]}" -eq 0 ]; then
+	echo "ARCHS must contain at least one architecture (arm64 and/or x86_64)" >&2
+	exit 1
+fi
 
 if [ "$REQUIRE_CLEAN" = "1" ] && [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
 	echo "release requires a clean Git working tree" >&2
@@ -76,42 +81,51 @@ notarize_artifact() {
 }
 
 if [ "$NOTARIZE" = "1" ]; then
-	# Fail before the expensive Universal 2 build if the Keychain profile is
+	# Fail before the expensive build if the Keychain profile is
 	# missing, expired or tied to the wrong Developer team.
 	xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null
 fi
 
-VERSION="$VERSION" BUILD_NUMBER="$BUILD_NUMBER" ARCHS="$ARCHS" \
-	IDENTITY="$IDENTITY" DISTRIBUTION=1 CONFIG=release \
-	"$ROOT/Scripts/make-app.sh"
+ARTIFACTS=()
+for ARCH in "${ARCH_LIST[@]}"; do
+	APP_ZIP="$ROOT/dist/WeChatKB-$VERSION-$ARCH.app.zip"
+	DMG="$ROOT/dist/WeChatKB-$VERSION-$ARCH.dmg"
 
-# The app needs its own stapled ticket before it is sealed inside the DMG.
-# That preserves offline Gatekeeper validation after Finder, Homebrew or
-# Sparkle copies the bundle out of the mounted image.
-if [ "$NOTARIZE" = "1" ]; then
-	rm -f "$APP_ZIP"
-	ditto -c -k --keepParent "$APP" "$APP_ZIP"
-	notarize_artifact "$APP_ZIP" app
-	xcrun stapler staple "$APP"
-	xcrun stapler validate "$APP"
-fi
+	VERSION="$VERSION" BUILD_NUMBER="$BUILD_NUMBER" ARCHS="$ARCH" \
+		IDENTITY="$IDENTITY" DISTRIBUTION=1 CONFIG=release \
+		"$ROOT/Scripts/make-app.sh"
 
-"$ROOT/Scripts/make-dmg.sh" \
-	"$APP" "$DMG" "$VERSION" "$ROOT/Resources/DMG/background.png"
-codesign --force --sign "$IDENTITY" --timestamp "$DMG"
-hdiutil verify "$DMG"
+	# The app needs its own stapled ticket before it is sealed inside the DMG.
+	# That preserves offline Gatekeeper validation after Finder, Homebrew or
+	# Sparkle copies the bundle out of the mounted image.
+	if [ "$NOTARIZE" = "1" ]; then
+		rm -f "$APP_ZIP"
+		ditto -c -k --keepParent "$APP" "$APP_ZIP"
+		notarize_artifact "$APP_ZIP" "app-$ARCH"
+		xcrun stapler staple "$APP"
+		xcrun stapler validate "$APP"
+	fi
 
-if [ "$NOTARIZE" = "1" ]; then
-	notarize_artifact "$DMG" dmg
-	xcrun stapler staple "$DMG"
-	xcrun stapler validate "$DMG"
-	# The same check a downloaded copy will face on a user's Mac.
-	"$ROOT/Scripts/verify-gatekeeper.sh" "$DMG"
-else
-	echo "warning: NOTARIZE=0; this DMG is not publishable" >&2
-fi
+	"$ROOT/Scripts/make-dmg.sh" \
+		"$APP" "$DMG" "$VERSION" "$ROOT/Resources/DMG/background.png"
+	codesign --force --sign "$IDENTITY" --timestamp "$DMG"
+	hdiutil verify "$DMG"
 
-(cd "$(dirname "$DMG")" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
+	if [ "$NOTARIZE" = "1" ]; then
+		notarize_artifact "$DMG" "dmg-$ARCH"
+		xcrun stapler staple "$DMG"
+		xcrun stapler validate "$DMG"
+		# The same check a downloaded copy will face on a user's Mac.
+		EXPECTED_ARCHS="$ARCH" "$ROOT/Scripts/verify-gatekeeper.sh" "$DMG"
+	else
+		echo "warning: NOTARIZE=0; $DMG is not publishable" >&2
+	fi
 
-echo "release artifact: $DMG"
-echo "checksum: $DMG.sha256"
+	(cd "$(dirname "$DMG")" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
+	ARTIFACTS+=("$DMG")
+done
+
+for DMG in "${ARTIFACTS[@]}"; do
+	echo "release artifact: $DMG"
+	echo "checksum: $DMG.sha256"
+done

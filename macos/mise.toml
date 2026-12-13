@@ -24,9 +24,13 @@ run = "swift Scripts/make-icon.swift Resources/AppIcon-artwork.png Resources/App
 description = "Assemble and sign a host-architecture dist/微信流.app"
 run = "CONFIG=release Scripts/make-app.sh"
 
-[tasks.bundle-universal]
-description = "Assemble and sign a Universal 2 dist/微信流.app"
-run = "CONFIG=release ARCHS='arm64 x86_64' Scripts/make-app.sh"
+[tasks.bundle-arm64]
+description = "Assemble and sign an Apple Silicon (arm64) dist/微信流.app"
+run = "CONFIG=release ARCHS='arm64' Scripts/make-app.sh"
+
+[tasks.bundle-intel]
+description = "Assemble and sign an Intel (x86_64) dist/微信流.app"
+run = "CONFIG=release ARCHS='x86_64' Scripts/make-app.sh"
 
 [tasks.install]
 description = "Install dist/Dukou.app into ~/Applications so the extension registers"
@@ -46,7 +50,7 @@ description = "Validate Simplified Chinese and English localization resources"
 run = "swift Scripts/check-localizations.swift"
 
 [tasks.release-dry-run]
-description = "Build a Developer ID-signed Universal 2 DMG without notarizing it"
+description = "Build Developer ID-signed arm64 and x86_64 DMGs without notarizing"
 run = "REQUIRE_CLEAN=0 REQUIRE_TAG=0 NOTARIZE=0 GENERATE_APPCAST=0 Scripts/release.sh"
 
 [tasks.release]

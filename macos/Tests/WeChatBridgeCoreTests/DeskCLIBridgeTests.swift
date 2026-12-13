@@ -90,4 +90,23 @@ struct DeskCLIBridgeTests {
         #expect(startErr.succeeded == false)
         #expect(startErr.message == "找不到账号")
     }
+
+    @Test("没有软链时能回退找到海印.app 内置的 desk-cli")
+    func fallbackToBundledHaiyinCLI() {
+        let home = URL(fileURLWithPath: "/Users/test", isDirectory: true)
+        let appCLI = URL(fileURLWithPath: "/Applications/海印.app/Contents/MacOS/desk-cli")
+
+        let resolved = DeskCLIBridge.defaultExecutableURL(
+            homeDirectory: home,
+            isExecutable: { $0.path == appCLI.path }
+        )
+        #expect(resolved.path == appCLI.path)
+
+        let link = home.appendingPathComponent(".agent-desk/bin/desk-cli")
+        let preferred = DeskCLIBridge.defaultExecutableURL(
+            homeDirectory: home,
+            isExecutable: { $0.path == link.path || $0.path == appCLI.path }
+        )
+        #expect(preferred.path == link.path)
+    }
 }

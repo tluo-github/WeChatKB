@@ -87,14 +87,55 @@ public enum DeskCLIBridge {
     /// `desk-cli` 报告 iTerm2 未运行的约定退出码。
     public static let iTermNotRunningExitCode: Int32 = 4
 
-    /// 默认 `desk-cli` 可执行文件路径：`~/.agent-desk/bin/desk-cli`。
-    public static func defaultExecutableURL(
-        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
-    ) -> URL {
-        homeDirectory
+    /// 海印的 Bundle Identifier，用于通过系统查找安装位置。
+    public static let haiyinBundleIdentifier = "local.luotao.desk"
+
+    /// 依次查找海印的 `desk-cli`（去重保序）：
+    /// 1. `~/.agent-desk/bin/desk-cli`（海印编译安装时自动建的软链）；
+    /// 2. 额外传入的 App 包内 `Contents/MacOS/desk-cli`（例如通过 Bundle ID 定位到的海印）；
+    /// 3. `/Applications/海印.app/Contents/MacOS/desk-cli`（DMG 拖进应用程序时的默认位置）；
+    /// 4. `~/Applications/海印.app/Contents/MacOS/desk-cli`。
+    public static func candidateExecutableURLs(
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
+        extraAppBundleURLs: [URL] = []
+    ) -> [URL] {
+        let link = homeDirectory
             .appendingPathComponent(".agent-desk", isDirectory: true)
             .appendingPathComponent("bin", isDirectory: true)
             .appendingPathComponent("desk-cli", isDirectory: false)
+        let extraCLIs = extraAppBundleURLs.map {
+            $0.appendingPathComponent("Contents/MacOS/desk-cli", isDirectory: false)
+        }
+        let standardApps = [
+            URL(fileURLWithPath: "/Applications", isDirectory: true),
+            homeDirectory.appendingPathComponent("Applications", isDirectory: true),
+        ].map {
+            $0.appendingPathComponent("海印.app", isDirectory: true)
+                .appendingPathComponent("Contents/MacOS/desk-cli", isDirectory: false)
+        }
+
+        var result: [URL] = []
+        var seen = Set<String>()
+        for url in [link] + extraCLIs + standardApps {
+            let key = url.standardizedFileURL.path
+            if seen.insert(key).inserted {
+                result.append(url)
+            }
+        }
+        return result
+    }
+
+    /// 默认 `desk-cli` 可执行文件路径：取第一个存在且可执行的候选；都没有时返回软链路径。
+    public static func defaultExecutableURL(
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
+        extraAppBundleURLs: [URL] = [],
+        isExecutable: (URL) -> Bool = { FileManager.default.isExecutableFile(atPath: $0.path) }
+    ) -> URL {
+        let candidates = candidateExecutableURLs(
+            homeDirectory: homeDirectory,
+            extraAppBundleURLs: extraAppBundleURLs
+        )
+        return candidates.first(where: isExecutable) ?? candidates[0]
     }
 
     /// 找出与导出 Markdown 同级且实际存在的 `attachments/` 目录（去重保序）。

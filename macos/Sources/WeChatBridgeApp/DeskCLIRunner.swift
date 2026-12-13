@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import WeChatBridgeCore
 
-/// 负责探测与静默调用本机海印的 `desk-cli`（`~/.agent-desk/bin/desk-cli`）。
+/// 负责探测与静默调用本机海印的 `desk-cli`（优先 `~/.agent-desk/bin/desk-cli`，找不到则查找 `海印.app` 内置）。
 final class DeskCLIRunner: Sendable {
     struct ProcessOutput: Sendable {
         let exitCode: Int32
@@ -13,13 +13,31 @@ final class DeskCLIRunner: Sendable {
     typealias Executor = @Sendable (URL, [String], TimeInterval) throws -> ProcessOutput
     typealias ITermLauncher = @Sendable () async -> Bool
 
-    let executableURL: URL
+    /// 未显式指定路径时每次现查，支持 DMG 直接安装 `海印.app` 以及运行期间新装海印。
+    private let fixedExecutableURL: URL?
+    var executableURL: URL {
+        if let fixedExecutableURL {
+            return fixedExecutableURL
+        }
+        let extraApps: [URL]
+        if let located = NSWorkspace.shared.urlForApplication(
+            withBundleIdentifier: DeskCLIBridge.haiyinBundleIdentifier
+        ) {
+            extraApps = [located]
+        } else {
+            extraApps = []
+        }
+        return DeskCLIBridge.defaultExecutableURL(
+            extraAppBundleURLs: extraApps,
+            isExecutable: fileExists
+        )
+    }
     private let fileExists: @Sendable (URL) -> Bool
     private let execute: Executor
     private let launchITerm: ITermLauncher
 
     init(
-        executableURL: URL = DeskCLIBridge.defaultExecutableURL(),
+        executableURL: URL? = nil,
         fileExists: @escaping @Sendable (URL) -> Bool = {
             FileManager.default.isExecutableFile(atPath: $0.path)
         },
@@ -30,13 +48,13 @@ final class DeskCLIRunner: Sendable {
             await DeskCLIRunner.ensureITermRunning()
         }
     ) {
-        self.executableURL = executableURL
+        self.fixedExecutableURL = executableURL
         self.fileExists = fileExists
         self.execute = execute
         self.launchITerm = launchITerm
     }
 
-    /// `~/.agent-desk/bin/desk-cli` 存在且可执行时返回 `true`。
+    /// 找到可执行的海印 `desk-cli`（软链或 `海印.app` 内置）时返回 `true`。
     var isAvailable: Bool {
         fileExists(executableURL)
     }
