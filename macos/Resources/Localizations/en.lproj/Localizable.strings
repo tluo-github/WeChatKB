@@ -617,3 +617,24 @@
 "没有检测到海印。装好海印（/Applications/海印.app）后这个入口才能用。" = "Haiyin was not found. Install Haiyin (/Applications/海印.app) to use this entry.";
 "「到海印处理」设置" = "Hand Off to Haiyin Settings";
 "「到海印处理」不需要辅助功能权限；首次使用可能触发系统「微信流想控制 iTerm2」的自动化授权。" = "Hand Off to Haiyin does not need Accessibility permission. On first use, macOS may ask for Automation permission to control iTerm2.";
+
+/* Chat Name Confirmation & Merge */
+"每次导出前确认会话名" = "Confirm chat name before export";
+"导出到知识库或到海印处理前弹窗核对会话名，按回车直接导出，关闭则静默落盘。" = "Show a quick panel to confirm or merge the chat name before saving to the knowledge base or handing off to Haiyin. Turn off to save silently.";
+"确认会话名" = "Confirm Chat Name";
+"回车直接导出，点击下方目录可归并。" = "Press Return to export, or click a folder below to merge.";
+"已按上次归并记忆预填（原识别：%@）" = "Prefilled from saved alias (detected: %@)";
+"输入聊天或群名称" = "Enter chat or group name";
+"清除输入" = "Clear input";
+"请输入会话名" = "Enter a chat name";
+"将归并到已有目录" = "Will merge into existing folder";
+"将新建聊天目录" = "Will create a new folder";
+"已有聊天文件夹" = "Existing Chat Folders";
+"当前" = "Current";
+"知识库里还没有已有聊天目录。" = "No existing chat folders yet.";
+"没有匹配的已有目录，按回车将新建。" = "No matching folder — press Return to create one.";
+"确认导出" = "Export";
+"刚刚" = "Just now";
+"%d 分钟前" = "%dm ago";
+"%d 小时前" = "%dh ago";
+"%d 天前" = "%dd ago";

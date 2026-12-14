@@ -131,6 +131,22 @@ struct EntriesPane: View {
                     .frame(width: SettingsControlMetrics.actionWidth)
             }
             .padding(Space.m)
+
+            Rectangle()
+                .fill(Theme.stroke)
+                .frame(height: Stroke.hairline)
+                .padding(.leading, Space.m)
+
+            SettingRow(
+                title: L10n.text("每次导出前确认会话名"),
+                detail: L10n.text("导出到知识库或到海印处理前弹窗核对会话名，按回车直接导出，关闭则静默落盘。"),
+                alignment: .center
+            ) {
+                Toggle(L10n.text("每次导出前确认会话名"), isOn: $preferences.confirmChatNameBeforeExport)
+                    .toggleStyle(SwitchToggleStyle())
+                    .labelsHidden()
+            }
+            .padding(Space.m)
         }
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .overlay(

@@ -62,6 +62,15 @@ public enum KnowledgeDelivery {
         ).markdownURLs
     }
 
+    /// 计算当前知识库配置的实际聊天根目录（`<folderPath>/<subfolder>`）。
+    public static func rootDirectory(folderPath: String, subfolder: String) -> URL {
+        let folder = URL(fileURLWithPath: folderPath, isDirectory: true)
+        let subfolderPath = DisplayName.subfolderPath(subfolder)
+        return subfolderPath.isEmpty
+            ? folder
+            : folder.appendingPathComponent(subfolderPath, isDirectory: true)
+    }
+
     /// 与 `deliver` 执行相同的导出与增量合并，同时返回本次实际新增的附件和去重后真正新增的消息批次统计。
     public static func deliverDetailed(
         urls: [URL],
@@ -74,10 +83,7 @@ public enum KnowledgeDelivery {
         let folder = URL(fileURLWithPath: folderPath, isDirectory: true)
         try FolderDelivery.validateFolder(folder)
 
-        let subfolderPath = DisplayName.subfolderPath(subfolder)
-        let root = subfolderPath.isEmpty
-            ? folder
-            : folder.appendingPathComponent(subfolderPath, isDirectory: true)
+        let root = rootDirectory(folderPath: folderPath, subfolder: subfolder)
         return try write(
             urls: urls,
             root: root,

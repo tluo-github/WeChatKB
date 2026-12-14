@@ -43,12 +43,46 @@ enum WeChatTitleReader {
         let application = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(application, 1)
 
-        var queue = [application]
-        var index = 0
+        // 优先从当前焦点窗口与主窗口开始搜索，再补充其他窗口；
+        // 把消息列表容器（AXScrollArea / AXTable / AXList）延后遍历，防止聊天消息过多
+        // 把搜索配额耗尽而漏掉顶部的 current_chat_name_label。
+        var roots: [AXUIElement] = []
+        if let focused = elementAttribute(application, kAXFocusedWindowAttribute) {
+            roots.append(focused)
+        }
+        if let main = elementAttribute(application, kAXMainWindowAttribute),
+           !roots.contains(where: { CFEqual($0, main) }) {
+            roots.append(main)
+        }
+        if let windows = attribute(application, kAXWindowsAttribute) as? [AXUIElement] {
+            for window in windows where !roots.contains(where: { CFEqual($0, window) }) {
+                roots.append(window)
+            }
+        }
+        if roots.isEmpty {
+            roots = [application]
+        }
+
+        let deferredRoles: Set<String> = ["AXScrollArea", "AXTable", "AXList", "AXOutline"]
+        var primaryQueue = roots
+        var deferredQueue: [AXUIElement] = []
+        var primaryIndex = 0
+        var deferredIndex = 0
+        var visited = 0
         var memberCount: Int?
-        while index < queue.count && index < 600 {
-            let element = queue[index]
-            index += 1
+
+        while visited < 1500 {
+            let element: AXUIElement
+            if primaryIndex < primaryQueue.count {
+                element = primaryQueue[primaryIndex]
+                primaryIndex += 1
+            } else if deferredIndex < deferredQueue.count {
+                element = deferredQueue[deferredIndex]
+                deferredIndex += 1
+            } else {
+                break
+            }
+            visited += 1
 
             if let identifier = attribute(element, kAXIdentifierAttribute) as? String {
                 if identifier == "current_chat_name_label",
@@ -62,7 +96,14 @@ enum WeChatTitleReader {
                 }
             }
 
-            queue.append(contentsOf: (attribute(element, kAXChildrenAttribute) as? [AXUIElement]) ?? [])
+            let children = (attribute(element, kAXChildrenAttribute) as? [AXUIElement]) ?? []
+            guard !children.isEmpty else { continue }
+            let role = attribute(element, kAXRoleAttribute) as? String
+            if let role, deferredRoles.contains(role) {
+                deferredQueue.append(contentsOf: children)
+            } else {
+                primaryQueue.append(contentsOf: children)
+            }
         }
         return nil
     }
@@ -122,6 +163,13 @@ enum WeChatTitleReader {
             return nil
         }
         return value
+    }
+
+    private static func elementAttribute(_ element: AXUIElement, _ key: String) -> AXUIElement? {
+        guard let value = attribute(element, key),
+              CFGetTypeID(value) == AXUIElementGetTypeID()
+        else { return nil }
+        return unsafeBitCast(value, to: AXUIElement.self)
     }
 
     private static func nonEmpty(_ value: String?) -> String? {
