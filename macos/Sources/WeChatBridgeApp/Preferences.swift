@@ -26,6 +26,8 @@ final class Preferences: ObservableObject {
         static let cliTerminalBundleIdentifier = "com.wechatkb.cliTerminalBundleIdentifier"
         static let cliExportMarkdownBeforePaste = "com.wechatkb.cliExportMarkdownBeforePaste"
         static let exportFolderMigrated = "com.wechatkb.exportFolderMigrated.v1"
+        static let confirmChatNameBeforeExport = "com.wechatkb.confirmChatNameBeforeExport"
+        static let chatNameAliases = "com.wechatkb.chatNameAliases.v1"
     }
 
     static let defaultHistoryRetentionDays = 7
@@ -69,6 +71,10 @@ final class Preferences: ObservableObject {
             ?? Self.defaultFolderDeliverySubfolder
         cliTerminalBundleIdentifier = defaults.string(forKey: Key.cliTerminalBundleIdentifier) ?? ""
         cliExportMarkdownBeforePaste = defaults.object(forKey: Key.cliExportMarkdownBeforePaste) as? Bool ?? true
+        confirmChatNameBeforeExport = defaults.object(forKey: Key.confirmChatNameBeforeExport) as? Bool ?? true
+        chatNameAliases = defaults.data(forKey: Key.chatNameAliases)
+            .flatMap { try? JSONDecoder().decode(ChatNameAliases.self, from: $0) }
+            ?? ChatNameAliases()
         // 「发给 Codex / Claude Code / agy」不再走海印（v1.0.6 起），旧开关直接清掉。
         defaults.removeObject(forKey: "com.wechatkb.preferAgentDesk.v1")
     }
@@ -167,6 +173,27 @@ final class Preferences: ObservableObject {
     /// paste the `.md` file path instead of the raw `.zip` path.
     @Published var cliExportMarkdownBeforePaste: Bool {
         didSet { defaults.set(cliExportMarkdownBeforePaste, forKey: Key.cliExportMarkdownBeforePaste) }
+    }
+
+    /// 导出到知识库或到海印处理落盘前，弹出轻巧浮窗确认/归并会话名（默认开启，回车直过）。
+    @Published var confirmChatNameBeforeExport: Bool {
+        didSet { defaults.set(confirmChatNameBeforeExport, forKey: Key.confirmChatNameBeforeExport) }
+    }
+
+    /// 持久化记住「自动识别名 → 用户确认/归并后的会话名」别名映射。
+    @Published var chatNameAliases: ChatNameAliases {
+        didSet {
+            guard let data = try? JSONEncoder().encode(chatNameAliases) else { return }
+            defaults.set(data, forKey: Key.chatNameAliases)
+        }
+    }
+
+    func recordChatNameAlias(detected: String?, confirmed: String) {
+        var updated = chatNameAliases
+        updated.record(detected: detected, confirmed: confirmed)
+        if updated != chatNameAliases {
+            chatNameAliases = updated
+        }
     }
 
     func selectSceneForNextForward(id: String) {

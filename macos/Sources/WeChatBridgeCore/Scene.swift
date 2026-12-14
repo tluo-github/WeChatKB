@@ -612,8 +612,8 @@ public enum GroupTitleParser {
     }
 
     /// 像不像一个群名或聊天人。看图识字读微信标题栏时，会把消息正文、聊天列表里的时间、
-    /// 搜索框、右上角图标也读进来（曾把「NO_PROXY=localhost,…」「18:39」「11月19日 21:13」当成群名），
-    /// 这类行一律不要。
+    /// 搜索框、窗口交通灯/右上角图标也读进来（曾把「NO_PROXY=localhost,…」「18:39」「11月19日 21:13」
+    /// 「〇〇•」当成群名），这类行一律不要。
     public static func isPlausibleName(_ raw: String) -> Bool {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 30 else { return false }
@@ -621,9 +621,53 @@ public enum GroupTitleParser {
         if let first = name.first, "-•*#>·`".contains(first) { return false }
         let sentenceMarks: Set<Character> = ["=", "；", ";", "。", "：", "`", "|"]
         if name.contains(where: sentenceMarks.contains) { return false }
-        // 至少要有一个字母或汉字（排除「•••」「…」这种图标）。
-        guard name.contains(where: { $0.isLetter }) else { return false }
+        if isLikelyWindowIconNoise(name) { return false }
+        // 至少要有一个真正的字母或汉字（排除「•••」「…」「〇〇•」这类符号/圆圈图标；
+        // 注意 Unicode「〇」U+3007 的 Character.isLetter 为 true，不能单靠它通过）。
+        guard containsRealLetter(name) else { return false }
         return !isTimestamp(name) && !isSearchField(name)
+    }
+
+    /// 是否包含除圆圈零「〇」（U+3007，Unicode 分类为 letterNumber）之外的真实字母或汉字。
+    private static func containsRealLetter(_ text: String) -> Bool {
+        text.unicodeScalars.contains { scalar in
+            guard scalar.value != 0x3007 else { return false }
+            return Character(scalar).isLetter
+        }
+    }
+
+    /// 微信窗口左上角红黄绿三个交通灯按钮或右上角图标，经常被 Vision OCR 误识别为
+    /// 「〇〇•」「OO•」「oO•」「OOO」「○●•」等圆圈/圆点组合。
+    static func isLikelyWindowIconNoise(_ raw: String) -> Bool {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return true }
+
+        let dotOrCircleScalars: Set<Unicode.Scalar> = [
+            "•", "·", "○", "●", "◦", "◯", "〇", "◉", "◎", "◌", "●", "…", "."
+        ]
+        let circleLikeASCII: Set<Unicode.Scalar> = ["o", "O", "0"]
+
+        var hasDotOrCircle = false
+        var nonSpaceCount = 0
+        var allCircleOrDot = true
+        var allASCIIO = true
+
+        for scalar in text.unicodeScalars {
+            if CharacterSet.whitespacesAndNewlines.contains(scalar) { continue }
+            nonSpaceCount += 1
+            let isDotOrCircle = dotOrCircleScalars.contains(scalar)
+            let isASCIIO = circleLikeASCII.contains(scalar)
+            if isDotOrCircle { hasDotOrCircle = true }
+            if !isDotOrCircle && !isASCIIO { allCircleOrDot = false }
+            if scalar != "o" && scalar != "O" { allASCIIO = false }
+        }
+
+        guard nonSpaceCount > 0 else { return true }
+        // 只要出现圆圈/圆点符号且剩余字符全都是 o/O/0/圆圈/圆点（如「〇〇•」「OO•」「O•」），必为图标噪点。
+        if hasDotOrCircle && allCircleOrDot { return true }
+        // 三个及以上连续的 o/O（如「OOO」），高度疑似三颗窗口交通灯圆点误识别。
+        if allASCIIO && nonSpaceCount >= 3 { return true }
+        return false
     }
 
     /// 「18:39」「10.00」「11月19日 21:13」「昨天 08:05」「星期三」「2026/12/13」这类时间。
@@ -658,16 +702,32 @@ public enum GroupTitleParser {
     }
 
     /// 带位置时：微信 4 的聊天标题总在截图最上面一排、聊天列表右边；同一排左边是搜索框，
-    /// 右边是图标。只在最上面一排里找，不再从下面的聊天列表、时间条、消息正文里挑最长的一行。
-    /// 最上面一排找不到像名字的，就返回 nil，交给调用方按发送人或时间起名。
+    /// 右边是图标，更左上角是红黄绿交通灯圆点。只在标题栏那一排的主聊天区里找，
+    /// 不让左上角交通灯噪点抬高顶部坐标，也不从下面的聊天列表、时间条、消息正文里挑最长的一行。
+    /// 找不到像名字的，就返回 nil，交给调用方按已有目录、发送人或时间起名。
     public static func parse(_ lines: [Line]) -> Title? {
         let candidates = lines
             .map { Line(text: $0.text.trimmingCharacters(in: .whitespacesAndNewlines), minX: $0.minX, midY: $0.midY) }
             .filter { !$0.text.isEmpty }
-        guard let top = candidates.map(\.midY).max() else { return nil }
+        guard !candidates.isEmpty else { return nil }
+
+        // 排除最左上角红黄绿交通灯（minX < 0.08）和圆圈/圆点图标噪点后再确定标题栏的顶部高度，
+        // 防止左上角「〇〇•」（midY ≈ 0.94）抬高 top 从而把真正的聊天标题行（midY ≈ 0.81）过滤掉。
+        let headerReferenceLines = candidates.filter {
+            $0.minX >= 0.08 && !isLikelyWindowIconNoise($0.text)
+        }
+        guard let top = headerReferenceLines.map(\.midY).max() else { return nil }
+
+        // 主窗口左上角有搜索框（「Q 搜索」/「Search」）；若有搜索框，说明左侧是聊天列表，
+        // 主聊天标题一定在搜索框右侧，进一步挡掉左侧边栏残留。
+        let searchField = candidates
+            .filter { $0.minX < 0.30 && isSearchField($0.text) }
+            .min(by: { $0.minX < $1.minX })
+        let minAllowedX = searchField.map { max(0.24, $0.minX + 0.15) } ?? 0.08
+
         // 右上角那一列（视频、更多）只有图标，标题不会从那里开始。
         let topRow = candidates
-            .filter { $0.midY >= top - 0.1 && $0.minX < 0.85 }
+            .filter { $0.midY >= top - 0.1 && $0.minX >= minAllowedX && $0.minX < 0.85 }
             .sorted { $0.minX < $1.minX }
 
         if let counted = topRow.lazy.compactMap({ countedTitle($0.text) }).first { return counted }

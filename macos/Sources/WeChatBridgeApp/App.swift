@@ -105,6 +105,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: SettingsWindowController?
     private var pendingSettingsTab: SettingsTab?
     private var onboardingWindow: OnboardingWindowController?
+    private var previewConfirmPanel: ChatNameConfirmPanel?
+    private var previewConfirmWindow: NSPanel?
 
     /// The model reads the retention window straight off the preferences, so the
     /// two are built together rather than wired up later — a prune that ran
@@ -140,6 +142,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let previewMode = Self.previewChatConfirmAppearance {
+            launchChatConfirmPreview(appearanceName: previewMode)
+            return
+        }
+
         // Two copies would race for the same inbox. The one already running wins.
         let others = NSRunningApplication.runningApplications(
             withBundleIdentifier: Bundle.main.bundleIdentifier ?? ""
@@ -233,6 +240,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// (`LaunchArgument.background`): the user is in WeChat at that moment, and
     /// a window over it would undo the point of an extension with no screen.
     private static let launchedInBackground = CommandLine.arguments.contains(LaunchArgument.background)
+
+    /// 仅用于无交互预览截图：`--preview-chat-confirm=light` 或 `--preview-chat-confirm=dark`。
+    private static var previewChatConfirmAppearance: NSAppearance.Name? {
+        guard let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--preview-chat-confirm=") }) else {
+            return nil
+        }
+        let value = arg.replacingOccurrences(of: "--preview-chat-confirm=", with: "").lowercased()
+        switch value {
+        case "light": return .aqua
+        case "dark": return .darkAqua
+        default: return nil
+        }
+    }
+
+    private func launchChatConfirmPreview(appearanceName: NSAppearance.Name) {
+        NSApp.setActivationPolicy(.accessory)
+        let now = Date()
+        let root = URL(fileURLWithPath: "/tmp/微信流", isDirectory: true)
+        let sampleFolders: [KnowledgeBaseFolder] = [
+            KnowledgeBaseFolder(name: "西瓜虫", url: root.appendingPathComponent("西瓜虫"), modifiedAt: now.addingTimeInterval(-180), hasNote: true),
+            KnowledgeBaseFolder(name: "产品研发交流群", url: root.appendingPathComponent("产品研发交流群"), modifiedAt: now.addingTimeInterval(-7200), hasNote: true),
+            KnowledgeBaseFolder(name: "客户需求对接", url: root.appendingPathComponent("客户需求对接"), modifiedAt: now.addingTimeInterval(-86_400), hasNote: true),
+            KnowledgeBaseFolder(name: "徐汇田径跳跃组（家长）", url: root.appendingPathComponent("徐汇田径跳跃组（家长）"), modifiedAt: now.addingTimeInterval(-259_200), hasNote: true),
+            KnowledgeBaseFolder(name: "AI 先行者联盟", url: root.appendingPathComponent("AI 先行者联盟"), modifiedAt: now.addingTimeInterval(-604_800), hasNote: true),
+        ]
+        let request = ChatNameConfirmPanel.Request(
+            initialName: "西瓜虫",
+            matchedAliasFrom: "〇〇•",
+            destinationLabel: "微信流",
+            existingFolders: sampleFolders
+        )
+        let panel = ChatNameConfirmPanel()
+        previewConfirmPanel = panel
+        previewConfirmWindow = panel.showPreview(
+            request,
+            appearance: NSAppearance(named: appearanceName)
+        )
+    }
 
     private func applyActivationPolicy() {
         NSApp.setActivationPolicy(preferences.showInDock ? .regular : .accessory)

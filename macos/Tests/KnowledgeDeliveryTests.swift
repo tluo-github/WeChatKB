@@ -278,6 +278,87 @@ final class KnowledgeDeliveryTests: XCTestCase {
         XCTAssertNil(repeated.meta.senders)
     }
 
+    func testRenamedOrMergedExportAppendsIntoExistingTargetFolderWithoutSplitting() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let firstZip = root.appendingPathComponent("西瓜虫-第一批.zip")
+        let img1 = Data([0x11, 0x22, 0x33])
+        try makeStoredZIP(entries: [
+            ("聊天记录.txt", Data("""
+            ·西瓜虫
+            2026年12月13日 10:00
+            第一批消息 images/a.png
+            """.utf8)),
+            ("images/a.png", img1),
+        ]).write(to: firstZip)
+
+        // 第一次导出：正常识别为「西瓜虫」
+        _ = try KnowledgeDelivery.deliver(
+            urls: [firstZip],
+            folderPath: destination.path,
+            subfolder: "微信流",
+            chatName: "西瓜虫",
+            sceneName: nil
+        )
+
+        // 第二次导出：假设自动识别异常，用户在确认框选择归并进「西瓜虫」（并记录别名）
+        let secondZip = root.appendingPathComponent("西瓜虫-第二批.zip")
+        let img2 = Data([0x44, 0x55, 0x66, 0x77])
+        try makeStoredZIP(entries: [
+            ("聊天记录.txt", Data("""
+            ·西瓜虫
+            2026年12月13日 10:00
+            第一批消息 images/a.png
+
+            ·站长
+            2026年12月13日 10:05
+            第二批追问 images/b.png
+            """.utf8)),
+            ("images/a.png", img1),
+            ("images/b.png", img2),
+        ]).write(to: secondZip)
+
+        var aliases = ChatNameAliases()
+        aliases.record(detected: "临时错名", confirmed: "西瓜虫")
+        let existingFolders = KnowledgeBaseFolders.list(folderPath: destination.path, subfolder: "微信流")
+        let suggestion = ChatNameResolver.suggest(
+            detectedChatName: "临时错名",
+            transcript: ChatNameResolver.firstTranscript(in: [secondZip], timeZone: shanghai),
+            existingFolders: existingFolders,
+            aliases: aliases,
+            timeZone: shanghai
+        )
+        XCTAssertEqual(suggestion.suggestedName, "西瓜虫")
+        XCTAssertTrue(suggestion.matchedExistingFolder)
+
+        let delivered = try KnowledgeDelivery.deliverDetailed(
+            urls: [secondZip],
+            folderPath: destination.path,
+            subfolder: "微信流",
+            chatName: suggestion.suggestedName,
+            sceneName: nil,
+            timeZone: shanghai
+        )
+
+        let kbRoot = destination.appendingPathComponent("微信流", isDirectory: true)
+        // 知识库根目录下永远只有「西瓜虫」一个文件夹，绝不分裂出第二个目录。
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: kbRoot.path), ["西瓜虫"])
+        let chatDir = kbRoot.appendingPathComponent("西瓜虫", isDirectory: true)
+        let noteURL = chatDir.appendingPathComponent("西瓜虫.md")
+        XCTAssertEqual(delivered.markdownURLs, [noteURL])
+        XCTAssertEqual(
+            try fm.contentsOfDirectory(atPath: chatDir.appendingPathComponent("attachments").path).sorted(),
+            ["a.png", "b.png"]
+        )
+        XCTAssertEqual(delivered.batchInsights.messageCount, 1)
+
+        let mergedMarkdown = try String(contentsOf: noteURL, encoding: .utf8)
+        XCTAssertTrue(mergedMarkdown.contains("messages: 2"))
+        XCTAssertTrue(mergedMarkdown.contains("第一批消息"))
+        XCTAssertTrue(mergedMarkdown.contains("第二批追问"))
+        XCTAssertTrue(mergedMarkdown.contains("![a.png](attachments/a.png)"))
+        XCTAssertTrue(mergedMarkdown.contains("![b.png](attachments/b.png)"))
+    }
+
     private func makeStoredZIP(entries: [(String, Data)]) -> Data {
         func appendLE16(_ data: inout Data, _ value: UInt16) {
             var le = value.littleEndian

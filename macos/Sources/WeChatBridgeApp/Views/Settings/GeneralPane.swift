@@ -66,6 +66,19 @@ struct GeneralPane: View {
                             .labelsHidden()
                     }
                     .padding(.vertical, 11)
+
+                    GeneralDivider()
+
+                    GeneralSettingRow(
+                        systemImage: "folder.badge.checkmark",
+                        title: L10n.text("每次导出前确认会话名"),
+                        detail: L10n.text("导出到知识库或到海印处理前弹窗核对会话名，按回车直接导出，关闭则静默落盘。")
+                    ) {
+                        Toggle(L10n.text("每次导出前确认会话名"), isOn: $preferences.confirmChatNameBeforeExport)
+                            .toggleStyle(SwitchToggleStyle())
+                            .labelsHidden()
+                    }
+                    .padding(.vertical, 11)
                 }
             }
 

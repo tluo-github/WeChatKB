@@ -376,7 +376,7 @@ public enum MarkdownNote {
             .replacingOccurrences(of: "\n", with: "\\n") + "\""
     }
 
-    private static func orderedParticipants(in transcript: WeChatNativeArchive.Transcript?) -> [String] {
+    public static func orderedParticipants(in transcript: WeChatNativeArchive.Transcript?) -> [String] {
         var seen = Set<String>()
         return (transcript?.records ?? []).compactMap { record in
             let sender = record.sender.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -18,6 +18,7 @@ final class ActionRunner {
     private let toast = ToastPresenter()
     private let notifier: DeliveryNotifier
     private let picker = TargetPickerPanel()
+    private let chatNameConfirmPanel = ChatNameConfirmPanel()
     private var pending: Task<Void, Never>?
 
     init(
@@ -184,20 +185,42 @@ final class ActionRunner {
         askingNear pointer: NSPoint,
         context: SceneCoordinator.Selection
     ) async {
+        if arrival.action == .folder || arrival.action == .haiyin {
+            var resolvedContext = context
+            switch await resolveExportChatName(
+                for: arrival,
+                detectedName: context.groupName,
+                pointer: pointer
+            ) {
+            case .confirmed(let name):
+                resolvedContext.groupName = name
+            case .cancelled:
+                model.recordFailure(L10n.text("已取消"), urls: arrival.urls)
+                return
+            case .expired:
+                model.recordExpired(urls: arrival.urls)
+                return
+            }
+            model.recordContext(
+                chatName: resolvedContext.groupName,
+                sceneID: resolvedContext.scene?.id,
+                sceneName: resolvedContext.scene?.name,
+                urls: arrival.urls
+            )
+            if arrival.action == .folder {
+                await deliverToFolder(arrival, context: resolvedContext)
+            } else {
+                await deliverToHaiyin(arrival, context: resolvedContext)
+            }
+            return
+        }
+
         model.recordContext(
             chatName: context.groupName,
             sceneID: context.scene?.id,
             sceneName: context.scene?.name,
             urls: arrival.urls
         )
-        if arrival.action == .folder {
-            await deliverToFolder(arrival, context: context)
-            return
-        }
-        if arrival.action == .haiyin {
-            await deliverToHaiyin(arrival, context: context)
-            return
-        }
         guard arrival.action == .custom, arrival.target == nil else {
             await forward(arrival, context: context)
             return
@@ -228,6 +251,55 @@ final class ActionRunner {
                 model.recordExpired(urls: arrival.urls)
             }
         }
+    }
+
+    /// 导出到知识库 / 到海印处理落盘前，结合自动识别名、别名记忆与知识库已有目录算出建议名；
+    /// 若开启「每次导出前确认会话名」，弹出确认浮窗并在确认后持久化记住别名映射。
+    private func resolveExportChatName(
+        for arrival: ArrivedBatch,
+        detectedName: String?,
+        pointer: NSPoint
+    ) async -> ChatNameConfirmPanel.Answer {
+        preferences.migrateExportFolderIfNeeded()
+        let folderPath = preferences.folderDeliveryPath
+        let subfolder = preferences.folderDeliverySubfolder
+        let urls = arrival.urls
+        let aliases = preferences.chatNameAliases
+
+        let prepared: (folders: [KnowledgeBaseFolder], suggestion: ChatNameSuggestion, destinationLabel: String) =
+            await Task.detached(priority: .userInitiated) {
+                let folders = KnowledgeBaseFolders.list(folderPath: folderPath, subfolder: subfolder)
+                let transcript = ChatNameResolver.firstTranscript(in: urls)
+                let suggestion = ChatNameResolver.suggest(
+                    detectedChatName: detectedName,
+                    transcript: transcript,
+                    existingFolders: folders,
+                    aliases: aliases
+                )
+                let root = KnowledgeDelivery.rootDirectory(folderPath: folderPath, subfolder: subfolder)
+                return (folders, suggestion, root.lastPathComponent)
+            }.value
+
+        guard preferences.confirmChatNameBeforeExport else {
+            return .confirmed(prepared.suggestion.suggestedName)
+        }
+
+        let request = ChatNameConfirmPanel.Request(
+            initialName: prepared.suggestion.suggestedName,
+            matchedAliasFrom: prepared.suggestion.matchedAliasFrom,
+            destinationLabel: prepared.destinationLabel,
+            existingFolders: prepared.folders
+        )
+        let answer = await chatNameConfirmPanel.confirm(request) { size in
+            FloatingCapsule.near(pointer, size: size)
+        }
+        if case .confirmed(let confirmedName) = answer {
+            preferences.recordChatNameAlias(
+                detected: prepared.suggestion.aliasSource,
+                confirmed: confirmedName
+            )
+        }
+        return answer
     }
 
     private func forward(
