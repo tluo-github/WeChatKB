@@ -33,8 +33,6 @@ struct DeskCLIRunnerTests {
 
         let evaluation = await runner.submitInbox(
             chat: "测试群",
-            agent: .claudeCode,
-            picking: .newChat,
             metaURL: URL(fileURLWithPath: "/tmp/交接/meta.json"),
             files: files
         )
@@ -46,6 +44,8 @@ struct DeskCLIRunnerTests {
         #expect(snapshot.count == 1)
         #expect(snapshot.first?.first == "inbox")
         #expect(snapshot.first?.contains("focus") == false)
+        #expect(snapshot.first?.contains("--pick") == false)
+        #expect(Array(snapshot.first?.dropFirst(5).prefix(2) ?? []) == ["--agent", "claude"])
         #expect(Array(snapshot.first?.suffix(2) ?? []) == files.map(\.path))
     }
 
@@ -64,8 +64,6 @@ struct DeskCLIRunnerTests {
 
         let evaluation = await runner.submitInbox(
             chat: "测试群",
-            agent: .codex,
-            picking: .never,
             metaURL: nil,
             files: files
         )
@@ -87,7 +85,7 @@ struct DeskCLIRunnerTests {
             },
             launchITerm: { true }
         )
-        let noCLI = await missing.submitInbox(chat: "群", agent: .agy, picking: .never, metaURL: nil, files: files)
+        let noCLI = await missing.submitInbox(chat: "群", metaURL: nil, files: files)
         #expect(!noCLI.succeeded)
 
         let present = DeskCLIRunner(
@@ -99,7 +97,7 @@ struct DeskCLIRunnerTests {
             },
             launchITerm: { true }
         )
-        let noFiles = await present.submitInbox(chat: "群", agent: .agy, picking: .never, metaURL: nil, files: [])
+        let noFiles = await present.submitInbox(chat: "群", metaURL: nil, files: [])
         #expect(!noFiles.succeeded)
         #expect(called.value == 0)
     }
@@ -126,8 +124,6 @@ struct DeskCLIRunnerTests {
         let runner = DeskCLIRunner(executableURL: script, launchITerm: { true })
         let evaluation = await runner.submitInbox(
             chat: "产品群 O'Neil  （全角）",
-            agent: .claudeCode,
-            picking: .always,
             metaURL: dir.appendingPathComponent("meta.json"),
             files: tricky
         )
@@ -139,8 +135,6 @@ struct DeskCLIRunnerTests {
             .map(String.init)
         #expect(received == DeskCLIBridge.inboxArguments(
             chat: "产品群 O'Neil  （全角）",
-            agent: .claudeCode,
-            picking: .always,
             metaPath: dir.appendingPathComponent("meta.json").path,
             files: tricky
         ))

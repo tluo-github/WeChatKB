@@ -5,21 +5,20 @@ import WeChatBridgeCore
 
 /// 与本机真实海印联调：默认跳过。
 ///
-///     WECHATKB_E2E_HAIYIN=never swift test --filter HaiyinEndToEndTests
+///     WECHATKB_E2E_HAIYIN=1 swift test --filter HaiyinEndToEndTests
 ///
-/// 取值 never / newChat / always 对应技能面板三档；`WECHATKB_E2E_CHAT` 可换群名，设成空串模拟读不到群名；
+/// `WECHATKB_E2E_CHAT` 可换群名，设成空串模拟读不到群名；
 /// `WECHATKB_E2E_KB` 指定知识库根目录（不设就用临时目录，海印会把临时目录里的材料复制一份）。
 /// 走的是「到海印处理」同一条路：临时导出 → meta.json → 真实 `desk-cli inbox`，
-/// 会真的在 iTerm2 新开 AI 会话（或弹出海印技能面板）。
+/// 会触发海印收件面板（或在旧版海印里直接新开 AI 会话）。
 struct HaiyinEndToEndTests {
-    private static let mode = ProcessInfo.processInfo.environment["WECHATKB_E2E_HAIYIN"]
+    private static let enabled = ProcessInfo.processInfo.environment["WECHATKB_E2E_HAIYIN"] != nil
 
     /// 与 KnowledgeDeliveryTests 相同的微信导出：三条消息 + 一个附件。
     private let storedZIP = "UEsDBBQAAAgAAMBAJV0fGRySiQAAAIkAAAAQAAAA6IGK5aSp6K6w5b2VLnR4dMK355SyCjIwMjblubQ55pyINeaXpSAwODowNQrkvaDlpb0K56ys5LqM6KGMCgrCt+S5mQoyMDI25bm0OeaciDXml6UgMDg6MDUK5L2g5aW9CuesrOS6jOihjAoKwrfnlLIKMjAyNuW5tDnmnIg15pelIDA4OjA2CmltYWdlcy9waG90by5wbmcKUEsDBBQAAAAAAMBAJV2KfiaRIAAAACAAAAAQAAAAaW1hZ2VzL3Bob3RvLnBuZwABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fUEsBAhQDFAAACAAAwEAlXR8ZHJKJAAAAiQAAABAAAAAAAAAAAAAAAIABAAAAAOiBiuWkqeiusOW9lS50eHRQSwECFAMUAAAAAADAQCVdin4mkSAAAAAgAAAAEAAAAAAAAAAAAAAAgAG3AAAAaW1hZ2VzL3Bob3RvLnBuZ1BLBQYAAAAAAgACAHwAAAAFAQAAAAA="
 
-    @Test("联调：到海印处理（真实 desk-cli）", .enabled(if: mode != nil))
+    @Test("联调：到海印处理（真实 desk-cli）", .enabled(if: enabled))
     func handOffToRealHaiyin() async throws {
-        let picking = HaiyinSkillPicking(rawValue: Self.mode ?? "") ?? .never
         let environment = ProcessInfo.processInfo.environment
         let rawChat = environment["WECHATKB_E2E_CHAT"] ?? "微信流联调测试群"
         let chat: String? = rawChat.isEmpty ? nil : rawChat
@@ -49,15 +48,13 @@ struct HaiyinEndToEndTests {
         let started = Date()
         let evaluation = await runner.submitInbox(
             chat: handoff.chat,
-            agent: .claudeCode,
-            picking: picking,
             metaURL: handoff.metaURL,
             files: handoff.files
         )
         let seconds = Date().timeIntervalSince(started)
 
         print("E2E desk-cli: \(runner.executableURL.path)")
-        print("E2E 参数: \(DeskCLIBridge.inboxArguments(chat: handoff.chat, agent: .claudeCode, picking: picking, metaPath: handoff.metaURL.path, files: handoff.files).joined(separator: " | "))")
+        print("E2E 参数: \(DeskCLIBridge.inboxArguments(chat: handoff.chat, metaPath: handoff.metaURL.path, files: handoff.files).joined(separator: " | "))")
         print("E2E 聊天名: \(handoff.chat)  md: \(handoff.markdownURLs.map(\.path))")
         print("E2E 用时: \(String(format: "%.1f", seconds)) 秒")
         print("E2E 结果: succeeded=\(evaluation.succeeded) pending=\(evaluation.isPending) message=\(evaluation.message ?? "-")")

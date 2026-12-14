@@ -15,26 +15,6 @@ public enum DeskTool: String, Codable, Hashable, CaseIterable, Sendable {
     }
 }
 
-/// 「到海印处理」时要不要弹出海印的技能选择面板（对应 `desk-cli inbox --pick`）。
-public enum HaiyinSkillPicking: String, Codable, CaseIterable, Hashable, Sendable {
-    /// 从不弹：交给海印的群名记忆，记忆没有就让 AI 自己选。
-    case never
-    /// 新群才弹：群名记忆命中就直接用，没命中才弹面板（`--pick new`）。
-    case newChat
-    /// 每次都弹（`--pick`）。
-    case always
-
-    public static let `default`: HaiyinSkillPicking = .newChat
-
-    public var arguments: [String] {
-        switch self {
-        case .never: return []
-        case .newChat: return ["--pick", "new"]
-        case .always: return ["--pick"]
-        }
-    }
-}
-
 /// 海印定下技能的方式（`desk-cli inbox --json` 的 `skillSource`）。
 public enum HaiyinSkillSource: String, Codable, Hashable, Sendable {
     case specified
@@ -313,8 +293,6 @@ public enum DeskCLIBridge {
     /// 拼装传给 `Process` 的 `desk-cli inbox` 参数数组（直接走 `argv`，避免 shell 拆分）。
     public static func inboxArguments(
         chat: String,
-        agent: AgentID,
-        picking: HaiyinSkillPicking,
         metaPath: String?,
         files: [URL]
     ) -> [String] {
@@ -322,10 +300,10 @@ public enum DeskCLIBridge {
             "inbox",
             "--source", inboxSource,
             "--chat", chat,
-            "--agent", DeskTool.matching(agent).rawValue,
+            // 固定传 claude：只为兼容另一台 Mac 上还没更新的旧版海印（旧版要求必须带 --agent）；新版海印改由收件面板选技能、AI 和账号，只把它当默认选中的参考，且不再传 --pick。
+            "--agent", DeskTool.claude.rawValue,
+            "--json",
         ]
-        args += picking.arguments
-        args.append("--json")
         if let metaPath, !metaPath.isEmpty {
             args += ["--meta", metaPath]
         }

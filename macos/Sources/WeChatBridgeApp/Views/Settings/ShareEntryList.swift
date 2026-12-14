@@ -10,7 +10,6 @@ struct ShareEntryList: View {
     var folderPath = ""
     var cliTerminalName = "iTerm2"
     var haiyinAvailable = false
-    var haiyinAgentName = "Claude Code"
     var customTargetCount = 0
     var configure: ((ShareAction) -> Void)?
 
@@ -173,7 +172,7 @@ struct ShareEntryList: View {
                 return L10n.format("通过 %@ 粘贴 Markdown 路径", cliTerminalName)
             case .haiyin:
                 return haiyinAvailable
-                    ? L10n.format("海印自动选技能，开 %@ 处理", haiyinAgentName)
+                    ? L10n.text("交给海印，选技能和 AI 后处理")
                     : L10n.text("未检测到海印")
             case .clipboard:
                 return L10n.text("只复制，不自动粘贴")

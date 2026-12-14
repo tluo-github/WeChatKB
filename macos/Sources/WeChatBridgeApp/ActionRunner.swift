@@ -394,10 +394,9 @@ final class ActionRunner {
         }
         let fallbackPlan = PastePlan.make(urls: handoff.markdownURLs, pathOnly: true, prompt: nil)
 
+        // 技能、AI 和账号都改由海印收件面板每次选；底层仍固定传 `--agent claude` 兼容尚未更新的旧版海印，不再传 `--pick`。
         let evaluation = await deskCLIRunner.submitInbox(
             chat: handoff.chat,
-            agent: preferences.haiyinAgent,
-            picking: preferences.haiyinSkillPicking,
             metaURL: handoff.metaURL,
             files: handoff.files
         )
