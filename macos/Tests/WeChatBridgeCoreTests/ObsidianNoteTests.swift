@@ -39,8 +39,8 @@ final class ObsidianNoteTests: XCTestCase {
         XCTAssertTrue(note.contains("title: \"项目群 (8)\""))
         XCTAssertTrue(note.contains("chat: \"项目群 (8)\""))
         XCTAssertTrue(note.contains("scene: \"项目周会\""))
-        XCTAssertTrue(note.contains("archive: \"archives/项目群.zip\""))
-        XCTAssertTrue(note.contains("[项目群.zip](archives/项目群.zip)"))
+        XCTAssertFalse(note.contains("archives/"))
+        XCTAssertTrue(note.contains("> 来源：微信"))
         XCTAssertFalse(note.contains("[["))
         XCTAssertTrue(note.contains("**甲**"))
         XCTAssertTrue(note.contains("第一条"))
@@ -193,7 +193,42 @@ final class ObsidianNoteTests: XCTestCase {
         XCTAssertTrue(thrice.contains("messages: 3"))
         XCTAssertTrue(thrice.contains("chat: \"群\""))
         XCTAssertTrue(thrice.contains("scene: \"项目周会\""))
-        XCTAssertTrue(thrice.contains("[c.zip](archives/c.zip)"))
+        XCTAssertTrue(thrice.contains("> 追加记录（1970-01-01 00:02）"))
+        XCTAssertFalse(thrice.contains("archives/"))
+    }
+
+    func testMergeRemainsCompatibleWithLegacyArchiveHeading() throws {
+        let zone = TimeZone(secondsFromGMT: 0)!
+        let legacy = """
+        ---
+        title: "群"
+        source: WeChat
+        exported: 1970-01-01 00:00
+        messages: 1
+        archive: "archives/a.zip"
+        ---
+
+        # 群
+
+        > 来源：微信 · 原始归档：[a.zip](archives/a.zip)
+
+        ## 聊天记录
+
+        **甲** · 2026-09-20 09:10
+
+        在吗
+
+        > 追加归档：[b.zip](archives/b.zip)（1970-01-01 00:01）
+        """
+        let body = "·甲\n2026年9月20日 09:10\n在吗\n\n·乙\n2026年9月20日 09:11\n看到了\n"
+        let transcript = WeChatNativeArchive.Transcript(
+            path: "聊天记录.txt",
+            body: body,
+            records: try WeChatTranscriptRecord.parse(body, timeZone: zone)
+        )
+        let fresh = try XCTUnwrap(MarkdownNote.freshRecords(existingMarkdown: legacy, transcript: transcript, timeZone: zone))
+        XCTAssertEqual(fresh.count, 1)
+        XCTAssertEqual(fresh[0].sender, "乙")
     }
 
     func testMergeLeavesUnrelatedAndUnchangedNotesAlone() throws {

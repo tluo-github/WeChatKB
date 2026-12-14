@@ -6,14 +6,30 @@ import Foundation
 /// ```
 /// <folderPath>/<subfolder>/<chatName>/
 /// ├── <chatName>.md
-/// ├── attachments/     # unpacked images, videos, PDFs, documents
-/// └── archives/        # durable copy of the original WeChat ZIP
+/// └── attachments/     # unpacked images, videos, PDFs, documents
 /// ```
 ///
 /// Standard CommonMark links (`![img](attachments/...)`, `[doc](attachments/...)`)
 /// ensure both humans and terminal CLI agents (Codex, Claude Code, agy) can read
-/// the conversation and inspect its attachments directly without unzipping.
+/// the conversation and inspect its attachments directly without keeping the raw ZIP.
 public enum KnowledgeDelivery {
+    /// 一次知识库导出/增量合并的详细产出：供海印等调用方只交出 `.md`、本次新增附件与本次新增消息统计。
+    public struct DeliveryResult: Equatable, Sendable {
+        public let markdownURLs: [URL]
+        public let addedAttachments: [URL]
+        public let batchInsights: WeChatBatchInsights
+
+        public init(
+            markdownURLs: [URL],
+            addedAttachments: [URL],
+            batchInsights: WeChatBatchInsights
+        ) {
+            self.markdownURLs = markdownURLs
+            self.addedAttachments = addedAttachments
+            self.batchInsights = batchInsights
+        }
+    }
+
     public enum Failure: LocalizedError {
         case notConfigured
         case unreadableArchive
@@ -37,6 +53,24 @@ public enum KnowledgeDelivery {
         chatName: String?,
         sceneName: String?
     ) throws -> [URL] {
+        try deliverDetailed(
+            urls: urls,
+            folderPath: folderPath,
+            subfolder: subfolder,
+            chatName: chatName,
+            sceneName: sceneName
+        ).markdownURLs
+    }
+
+    /// 与 `deliver` 执行相同的导出与增量合并，同时返回本次实际新增的附件和去重后真正新增的消息批次统计。
+    public static func deliverDetailed(
+        urls: [URL],
+        folderPath: String,
+        subfolder: String,
+        chatName: String?,
+        sceneName: String?,
+        timeZone: TimeZone = .current
+    ) throws -> DeliveryResult {
         let folder = URL(fileURLWithPath: folderPath, isDirectory: true)
         try FolderDelivery.validateFolder(folder)
 
@@ -48,26 +82,45 @@ public enum KnowledgeDelivery {
             urls: urls,
             root: root,
             chatName: chatName,
-            sceneName: sceneName
+            sceneName: sceneName,
+            timeZone: timeZone
         )
     }
 
-    @discardableResult
+    private struct ExtractedMedia {
+        let linkMap: [String: String]
+        let addedURLs: [URL]
+    }
+
     private static func write(
         urls: [URL],
         root: URL,
         chatName: String?,
-        sceneName: String?
-    ) throws -> [URL] {
+        sceneName: String?,
+        timeZone: TimeZone
+    ) throws -> DeliveryResult {
         guard !urls.isEmpty else { throw Failure.unreadableArchive }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
 
         var written: [URL] = []
         var writtenSet = Set<URL>()
+        var addedAttachments: [URL] = []
+        var addedAttachmentPaths = Set<String>()
+        var batchInsights = WeChatBatchInsights()
+        var sawStructuredTranscript = false
+
+        func recordAddedAttachments(_ urls: [URL]) {
+            for url in urls {
+                if addedAttachmentPaths.insert(url.standardizedFileURL.path).inserted {
+                    addedAttachments.append(url)
+                }
+            }
+        }
+
         for url in urls {
             let data = try Data(contentsOf: url, options: .mappedIfSafe)
             let isZip = url.pathExtension.lowercased() == "zip"
-            let transcript = isZip ? (try? WeChatNativeArchive.transcript(data)) : nil
+            let transcript = isZip ? (try? WeChatNativeArchive.transcript(data, timeZone: timeZone)) : nil
 
             let title = MarkdownNote.title(
                 chatName: chatName,
@@ -77,33 +130,73 @@ public enum KnowledgeDelivery {
             let safeTitle = DisplayName.sanitize(title)
             let chatDir = root.appendingPathComponent(safeTitle, isDirectory: true)
             let attachmentsDir = chatDir.appendingPathComponent(MarkdownNote.attachmentsDirectoryName, isDirectory: true)
-            let archivesDir = chatDir.appendingPathComponent(MarkdownNote.archivesDirectoryName, isDirectory: true)
             try FileManager.default.createDirectory(at: chatDir, withIntermediateDirectories: true)
             try FileManager.default.createDirectory(at: attachmentsDir, withIntermediateDirectories: true)
 
-            let savedPrimary: URL
-            let media: [String: String]
-            if isZip {
-                try FileManager.default.createDirectory(at: archivesDir, withIntermediateDirectories: true)
-                guard let archive = try FolderDelivery.save(
-                    [url],
-                    to: archivesDir,
-                    checkCancellation: {}
-                ).first else { throw Failure.unreadableArchive }
-                savedPrimary = archive
-                media = extractMedia(
+            let preferred = chatDir.appendingPathComponent(safeTitle + ".md")
+
+            if isZip,
+               let transcript,
+               let existing = try? String(contentsOf: preferred, encoding: .utf8),
+               let fresh = MarkdownNote.freshRecords(
+                   existingMarkdown: existing,
+                   transcript: transcript,
+                   timeZone: timeZone
+               ) {
+                sawStructuredTranscript = true
+                if fresh.isEmpty {
+                    // 全部消息已在笔记中：不重复写文件，也不重复拷贝旧附件。
+                    if writtenSet.insert(preferred).inserted { written.append(preferred) }
+                    continue
+                }
+
+                let extracted = extractMedia(
                     from: data,
                     transcript: transcript,
-                    to: attachmentsDir
+                    to: attachmentsDir,
+                    freshRecords: fresh
                 )
+                if case .merged(let merged) = MarkdownNote.merge(
+                    existingMarkdown: existing,
+                    transcript: transcript,
+                    attachments: extracted.linkMap,
+                    chatName: chatName,
+                    sceneName: sceneName,
+                    mergedAt: Date(),
+                    timeZone: timeZone
+                ) {
+                    try Data(merged.utf8).write(to: preferred, options: .atomic)
+                    if writtenSet.insert(preferred).inserted { written.append(preferred) }
+                    recordAddedAttachments(extracted.addedURLs)
+                    batchInsights.merge(insights(for: fresh))
+                    continue
+                }
+            }
+
+            let savedStandaloneName: String
+            let media: [String: String]
+            if isZip {
+                // 不再将原始 ZIP 复制进 archives/，只解包附件到 attachments/。
+                savedStandaloneName = ""
+                let extracted = extractMedia(
+                    from: data,
+                    transcript: transcript,
+                    to: attachmentsDir,
+                    freshRecords: nil
+                )
+                media = extracted.linkMap
+                recordAddedAttachments(extracted.addedURLs)
             } else {
                 guard let saved = try FolderDelivery.save(
                     [url],
                     to: attachmentsDir,
                     checkCancellation: {}
                 ).first else { throw Failure.unreadableArchive }
-                savedPrimary = saved
+                savedStandaloneName = saved.lastPathComponent
                 media = [:]
+                recordAddedAttachments([
+                    attachmentsDir.appendingPathComponent(saved.lastPathComponent, isDirectory: false)
+                ])
             }
 
             let markdown = MarkdownNote.render(
@@ -112,49 +205,55 @@ public enum KnowledgeDelivery {
                 sceneName: sceneName,
                 createdAt: Date(),
                 transcript: transcript,
-                archiveName: savedPrimary.lastPathComponent,
+                archiveName: savedStandaloneName,
                 attachments: media,
-                archiveIsStandaloneFile: !isZip
+                archiveIsStandaloneFile: !isZip,
+                timeZone: timeZone
             )
-            let preferred = chatDir.appendingPathComponent(safeTitle + ".md")
-            if let transcript,
-               let existing = try? String(contentsOf: preferred, encoding: .utf8) {
-                switch MarkdownNote.merge(
-                    existingMarkdown: existing,
-                    transcript: transcript,
-                    attachments: media,
-                    archiveName: savedPrimary.lastPathComponent,
-                    chatName: chatName,
-                    sceneName: sceneName,
-                    mergedAt: Date()
-                ) {
-                case .merged(let merged):
-                    try Data(merged.utf8).write(to: preferred, options: .atomic)
-                    if writtenSet.insert(preferred).inserted { written.append(preferred) }
-                    continue
-                case .nothingNew:
-                    if writtenSet.insert(preferred).inserted { written.append(preferred) }
-                    continue
-                case .notApplicable:
-                    break
-                }
-            }
             let note = uniqueURL(
                 in: chatDir,
                 name: safeTitle + ".md"
             )
             try Data(markdown.utf8).write(to: note, options: .atomic)
             if writtenSet.insert(note).inserted { written.append(note) }
+            if let transcript {
+                if let records = transcript.records {
+                    sawStructuredTranscript = true
+                    batchInsights.merge(insights(for: records))
+                } else {
+                    batchInsights.merge(WeChatBatchInsights(start: transcript.start, end: transcript.end))
+                }
+            }
         }
-        return written
+
+        if sawStructuredTranscript, batchInsights.messageCount == nil {
+            batchInsights.messageCount = 0
+        }
+
+        return DeliveryResult(
+            markdownURLs: written,
+            addedAttachments: addedAttachments,
+            batchInsights: batchInsights
+        )
+    }
+
+    private static func insights(for records: [WeChatTranscriptRecord]) -> WeChatBatchInsights {
+        guard !records.isEmpty else { return WeChatBatchInsights(messageCount: 0) }
+        return WeChatBatchInsights(
+            senders: Set(records.map(\.sender).map(GroupName.normalizeSender).filter { !$0.isEmpty }),
+            start: records.map(\.date).min(),
+            end: records.map(\.date).max(),
+            messageCount: records.count
+        )
     }
 
     private static func extractMedia(
         from data: Data,
         transcript: WeChatNativeArchive.Transcript?,
-        to attachments: URL
-    ) -> [String: String] {
-        guard transcript != nil else { return [:] }
+        to attachments: URL,
+        freshRecords: [WeChatTranscriptRecord]?
+    ) -> ExtractedMedia {
+        guard transcript != nil else { return ExtractedMedia(linkMap: [:], addedURLs: []) }
         let staging = FileManager.default.temporaryDirectory
             .appendingPathComponent("wechatbridge-media-" + UUID().uuidString, isDirectory: true)
         do {
@@ -162,17 +261,63 @@ public enum KnowledgeDelivery {
             defer { try? FileManager.default.removeItem(at: staging) }
             let names = try WeChatNativeArchive.extract(data, to: staging)
                 .filter { $0 != transcript?.path }
-            guard !names.isEmpty else { return [:] }
+            guard !names.isEmpty else { return ExtractedMedia(linkMap: [:], addedURLs: []) }
             let sources = names.map { staging.appendingPathComponent($0) }
-            let saved = try FolderDelivery.save(sources, to: attachments, checkCancellation: {})
-            var result: [String: String] = [:]
-            for (source, destination) in zip(sources, saved) {
-                result[source.lastPathComponent] = destination.lastPathComponent
+
+            var linkMap: [String: String] = [:]
+            var toSave: [URL] = []
+
+            if let freshRecords {
+                for source in sources {
+                    let existingName = sanitizedAttachmentName(source.lastPathComponent)
+                    let existingURL = attachments.appendingPathComponent(existingName, isDirectory: false)
+                    if filesHaveSameContents(source, existingURL) {
+                        // 已存在内容完全一致的同名附件：不重复存副本；只有新消息明确引用时才保留链接映射。
+                        if freshRecords.contains(where: { $0.text.contains(source.lastPathComponent) }) {
+                            linkMap[source.lastPathComponent] = existingName
+                        }
+                        continue
+                    }
+                    toSave.append(source)
+                }
+            } else {
+                toSave = sources
             }
-            return result
+
+            guard !toSave.isEmpty else {
+                return ExtractedMedia(linkMap: linkMap, addedURLs: [])
+            }
+            let saved = try FolderDelivery.save(toSave, to: attachments, checkCancellation: {})
+            var addedURLs: [URL] = []
+            for (source, destination) in zip(toSave, saved) {
+                let savedName = destination.lastPathComponent
+                linkMap[source.lastPathComponent] = savedName
+                // 保持与传入 attachments 相同的路径前缀，避免 /var 与 /private/var 前缀不一致。
+                addedURLs.append(attachments.appendingPathComponent(savedName, isDirectory: false))
+            }
+            return ExtractedMedia(linkMap: linkMap, addedURLs: addedURLs)
         } catch {
-            return [:]
+            return ExtractedMedia(linkMap: [:], addedURLs: [])
         }
+    }
+
+    private static func sanitizedAttachmentName(_ rawName: String) -> String {
+        var name = DisplayName.sanitize(rawName)
+        while name.utf8.count > 200 { name.removeLast() }
+        return name
+    }
+
+    private static func filesHaveSameContents(_ lhs: URL, _ rhs: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: rhs.path),
+              let lhsValues = try? lhs.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+              let rhsValues = try? rhs.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+              lhsValues.isRegularFile == true,
+              rhsValues.isRegularFile == true,
+              lhsValues.fileSize == rhsValues.fileSize,
+              let lhsData = try? Data(contentsOf: lhs, options: .mappedIfSafe),
+              let rhsData = try? Data(contentsOf: rhs, options: .mappedIfSafe)
+        else { return false }
+        return lhsData == rhsData
     }
 
     private static func uniqueURL(in folder: URL, name: String) -> URL {

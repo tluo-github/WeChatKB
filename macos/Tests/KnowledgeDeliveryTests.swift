@@ -2,6 +2,7 @@
 import Foundation
 import WeChatBridgeCore
 import XCTest
+import zlib
 
 final class KnowledgeDeliveryTests: XCTestCase {
     private let storedZIP = "UEsDBBQAAAgAAMBAJV0fGRySiQAAAIkAAAAQAAAA6IGK5aSp6K6w5b2VLnR4dMK355SyCjIwMjblubQ55pyINeaXpSAwODowNQrkvaDlpb0K56ys5LqM6KGMCgrCt+S5mQoyMDI25bm0OeaciDXml6UgMDg6MDUK5L2g5aW9CuesrOS6jOihjAoKwrfnlLIKMjAyNuW5tDnmnIg15pelIDA4OjA2CmltYWdlcy9waG90by5wbmcKUEsDBBQAAAAAAMBAJV2KfiaRIAAAACAAAAAQAAAAaW1hZ2VzL3Bob3RvLnBuZwABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fUEsBAhQDFAAACAAAwEAlXR8ZHJKJAAAAiQAAABAAAAAAAAAAAAAAAIABAAAAAOiBiuWkqeiusOW9lS50eHRQSwECFAMUAAAAAADAQCVdin4mkSAAAAAgAAAAEAAAAAAAAAAAAAAAgAG3AAAAaW1hZ2VzL3Bob3RvLnBuZ1BLBQYAAAAAAgACAHwAAAAFAQAAAAA="
@@ -41,8 +42,9 @@ final class KnowledgeDeliveryTests: XCTestCase {
         XCTAssertEqual(handoff.markdownURLs, [chatDir.appendingPathComponent("项目群.md")])
         XCTAssertEqual(
             handoff.files.map { $0.path.replacingOccurrences(of: chatDir.path + "/", with: "") },
-            ["项目群.md", "attachments/photo.png", "archives/聊天记录.zip"]
+            ["项目群.md", "attachments/photo.png"]
         )
+        XCTAssertFalse(fm.fileExists(atPath: chatDir.appendingPathComponent("archives").path))
         XCTAssertTrue(handoff.files.allSatisfy { fm.fileExists(atPath: $0.path) })
 
         XCTAssertEqual(handoff.metaURL, staging.appendingPathComponent("meta.json"))
@@ -94,20 +96,19 @@ final class KnowledgeDeliveryTests: XCTestCase {
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: destination.path), ["项目群"])
         XCTAssertEqual(
             try fm.contentsOfDirectory(atPath: chatDir.path).sorted(),
-            ["archives", "attachments", "项目群.md"]
+            ["attachments", "项目群.md"]
         )
 
         let markdown = try String(contentsOf: note, encoding: .utf8)
         XCTAssertTrue(markdown.contains("# 项目群"))
         XCTAssertTrue(markdown.contains("甲"))
-        XCTAssertTrue(markdown.contains("[聊天记录.zip](archives/聊天记录.zip)"))
+        XCTAssertFalse(markdown.contains("archives/"))
         XCTAssertTrue(markdown.contains("![photo.png](attachments/photo.png)"))
         XCTAssertFalse(markdown.contains("[["))
 
         let attachments = try fm.contentsOfDirectory(atPath: chatDir.appendingPathComponent("attachments").path).sorted()
         XCTAssertEqual(attachments, ["photo.png"])
-        let archives = try fm.contentsOfDirectory(atPath: chatDir.appendingPathComponent("archives").path).sorted()
-        XCTAssertEqual(archives, ["聊天记录.zip"])
+        XCTAssertFalse(fm.fileExists(atPath: chatDir.appendingPathComponent("archives").path))
     }
 
     func testFolderDeliveryRejectsAMissingDestinationFolder() throws {
@@ -146,7 +147,198 @@ final class KnowledgeDeliveryTests: XCTestCase {
         )
         XCTAssertEqual(notes, [destination.appendingPathComponent("WeChatKB/2026/项目群/项目群.md")])
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: destination.path), ["WeChatKB"])
-        XCTAssertTrue(fm.fileExists(atPath: destination.appendingPathComponent("WeChatKB/2026/项目群/archives/聊天记录.zip").path))
+        XCTAssertFalse(fm.fileExists(atPath: destination.appendingPathComponent("WeChatKB/2026/项目群/archives").path))
         XCTAssertTrue(fm.fileExists(atPath: destination.appendingPathComponent("WeChatKB/2026/项目群/attachments/photo.png").path))
+    }
+
+    func testHaiyinHandoffIncrementalOnlySendsNewAttachmentsAndNewBatchMeta() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let firstZip = root.appendingPathComponent("第一批.zip")
+        let photo1 = Data([0x01, 0x02, 0x03, 0x04])
+        try makeStoredZIP(entries: [
+            ("聊天记录.txt", Data("""
+            ·甲
+            2026年9月5日 08:05
+            早安
+
+            ·乙
+            2026年9月5日 08:06
+            看图 images/photo1.png
+            """.utf8)),
+            ("images/photo1.png", photo1),
+        ]).write(to: firstZip)
+
+        let first = try HaiyinHandoff.prepare(
+            urls: [firstZip],
+            groupName: "项目群",
+            folderPath: destination.path,
+            subfolder: "",
+            staging: root.appendingPathComponent("staging-1", isDirectory: true),
+            timeZone: shanghai
+        )
+        let chatDir = destination.appendingPathComponent("项目群", isDirectory: true)
+        XCTAssertEqual(
+            first.files.map { $0.path.replacingOccurrences(of: chatDir.path + "/", with: "") },
+            ["项目群.md", "attachments/photo1.png"]
+        )
+        XCTAssertEqual(first.meta.messageCount, 2)
+        XCTAssertEqual(first.meta.timeRange?.start, "2026-09-05T08:05:00+08:00")
+        XCTAssertEqual(first.meta.timeRange?.end, "2026-09-05T08:06:00+08:00")
+
+        // 模拟老聊天目录里原本遗留的 archives/ 文件夹：不能被代码删除，也绝不能传给海印。
+        let legacyArchives = chatDir.appendingPathComponent("archives", isDirectory: true)
+        try fm.createDirectory(at: legacyArchives, withIntermediateDirectories: true)
+        let legacyZip = legacyArchives.appendingPathComponent("legacy.zip")
+        try Data("old-zip".utf8).write(to: legacyZip)
+
+        // 第二批：包含 1 条重叠旧消息（含旧图 photo1.png）+ 2 条新消息（含新图 photo2.png）。
+        let secondZip = root.appendingPathComponent("第二批.zip")
+        let photo2 = Data([0x0A, 0x0B, 0x0C, 0x0D, 0x0E])
+        try makeStoredZIP(entries: [
+            ("聊天记录.txt", Data("""
+            ·乙
+            2026年9月5日 08:06
+            看图 images/photo1.png
+
+            ·丙
+            2026年9月5日 09:10
+            补充方案
+
+            ·丁
+            2026年9月5日 09:15
+            附图 images/photo2.png
+            """.utf8)),
+            ("images/photo1.png", photo1),
+            ("images/photo2.png", photo2),
+        ]).write(to: secondZip)
+
+        let second = try HaiyinHandoff.prepare(
+            urls: [secondZip],
+            groupName: "项目群",
+            folderPath: destination.path,
+            subfolder: "",
+            staging: root.appendingPathComponent("staging-2", isDirectory: true),
+            timeZone: shanghai
+        )
+
+        // 遗留 archives/ 不删，也不再写入新 zip。
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: legacyArchives.path), ["legacy.zip"])
+        // attachments/ 里没有为重叠旧图生成 photo1 (2).png。
+        XCTAssertEqual(
+            try fm.contentsOfDirectory(atPath: chatDir.appendingPathComponent("attachments").path).sorted(),
+            ["photo1.png", "photo2.png"]
+        )
+        // 交给海印的只有 md 和本次新增的 photo2.png，不含 photo1.png 和 legacy.zip。
+        XCTAssertEqual(
+            second.files.map { $0.path.replacingOccurrences(of: chatDir.path + "/", with: "") },
+            ["项目群.md", "attachments/photo2.png"]
+        )
+        // --meta 描述的是这次真正新增的 2 条消息（09:10~09:15），不是整个聊天也不是含重叠的 3 条。
+        XCTAssertEqual(second.meta.messageCount, 2)
+        XCTAssertEqual(second.meta.senders, ["丙", "丁"].sorted())
+        XCTAssertEqual(second.meta.timeRange?.start, "2026-09-05T09:10:00+08:00")
+        XCTAssertEqual(second.meta.timeRange?.end, "2026-09-05T09:15:00+08:00")
+
+        // 合并后的 md 总消息数是 4，且无 archives/ 链接。
+        let markdown = try String(contentsOf: chatDir.appendingPathComponent("项目群.md"), encoding: .utf8)
+        XCTAssertTrue(markdown.contains("messages: 4"))
+        XCTAssertFalse(markdown.contains("archives/"))
+    }
+
+    func testHaiyinHandoffDuplicateBatchReportsZeroNewMessagesAndNoAddedAttachments() throws {
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let zip = try source()
+        _ = try HaiyinHandoff.prepare(
+            urls: [zip],
+            groupName: "项目群",
+            folderPath: destination.path,
+            subfolder: "",
+            staging: root.appendingPathComponent("staging-first", isDirectory: true),
+            timeZone: shanghai
+        )
+        let repeated = try HaiyinHandoff.prepare(
+            urls: [zip],
+            groupName: "项目群",
+            folderPath: destination.path,
+            subfolder: "",
+            staging: root.appendingPathComponent("staging-repeat", isDirectory: true),
+            timeZone: shanghai
+        )
+        let chatDir = destination.appendingPathComponent("项目群", isDirectory: true)
+        XCTAssertEqual(
+            repeated.files.map { $0.path.replacingOccurrences(of: chatDir.path + "/", with: "") },
+            ["项目群.md"]
+        )
+        XCTAssertEqual(
+            try fm.contentsOfDirectory(atPath: chatDir.appendingPathComponent("attachments").path),
+            ["photo.png"]
+        )
+        XCTAssertEqual(repeated.meta.messageCount, 0)
+        XCTAssertNil(repeated.meta.timeRange)
+        XCTAssertNil(repeated.meta.senders)
+    }
+
+    private func makeStoredZIP(entries: [(String, Data)]) -> Data {
+        func appendLE16(_ data: inout Data, _ value: UInt16) {
+            var le = value.littleEndian
+            data.append(Data(bytes: &le, count: 2))
+        }
+        func appendLE32(_ data: inout Data, _ value: UInt32) {
+            var le = value.littleEndian
+            data.append(Data(bytes: &le, count: 4))
+        }
+        var archive = Data()
+        var central = Data()
+        for (name, body) in entries {
+            let nameData = Data(name.utf8)
+            let crc: UInt32 = body.withUnsafeBytes { ptr in
+                guard let base = ptr.bindMemory(to: Bytef.self).baseAddress else { return 0 }
+                return UInt32(crc32(0, base, uInt(body.count)))
+            }
+            let offset = UInt32(archive.count)
+            appendLE32(&archive, 0x04034b50)
+            appendLE16(&archive, 20)
+            appendLE16(&archive, 0)
+            appendLE16(&archive, 0)
+            appendLE16(&archive, 0)
+            appendLE16(&archive, 0)
+            appendLE32(&archive, crc)
+            appendLE32(&archive, UInt32(body.count))
+            appendLE32(&archive, UInt32(body.count))
+            appendLE16(&archive, UInt16(nameData.count))
+            appendLE16(&archive, 0)
+            archive.append(nameData)
+            archive.append(body)
+
+            appendLE32(&central, 0x02014b50)
+            appendLE16(&central, 20)
+            appendLE16(&central, 20)
+            appendLE16(&central, 0)
+            appendLE16(&central, 0)
+            appendLE16(&central, 0)
+            appendLE16(&central, 0)
+            appendLE32(&central, crc)
+            appendLE32(&central, UInt32(body.count))
+            appendLE32(&central, UInt32(body.count))
+            appendLE16(&central, UInt16(nameData.count))
+            appendLE16(&central, 0)
+            appendLE16(&central, 0)
+            appendLE16(&central, 0)
+            appendLE16(&central, 0)
+            appendLE32(&central, 0)
+            appendLE32(&central, offset)
+            central.append(nameData)
+        }
+        let centralOffset = UInt32(archive.count)
+        archive.append(central)
+        appendLE32(&archive, 0x06054b50)
+        appendLE16(&archive, 0)
+        appendLE16(&archive, 0)
+        appendLE16(&archive, UInt16(entries.count))
+        appendLE16(&archive, UInt16(entries.count))
+        appendLE32(&archive, UInt32(central.count))
+        appendLE32(&archive, centralOffset)
+        appendLE16(&archive, 0)
+        return archive
     }
 }

@@ -1,9 +1,10 @@
 import Foundation
 
-/// 「到海印处理」前的准备：先照常存进 Markdown 知识库（`<知识库>/<子文件夹>/<聊天名>/`，含 `attachments/`
-/// 与原始导出包 `archives/`），再把这些**长期路径**交给海印；海印不再复制，直接在 md 所在文件夹开 AI。
+/// 「到海印处理」前的准备：先照常存进 Markdown 知识库（`<知识库>/<子文件夹>/<聊天名>/`，含 `attachments/`，
+/// 不再保留原始 ZIP），再把 `<聊天名>.md` 和**这次新增的附件**的长期路径交给海印；海印不再复制，直接在 md 所在文件夹开 AI。
 ///
-/// `meta.json` 写在临时目录，命令返回后删除（海印在返回前读完，`pending` 也一样）。
+/// `meta.json` 写在临时目录，命令返回后删除（海印在返回前读完，`pending` 也一样）；
+/// 其中的 `timeRange` / `messageCount` / `senders` 描述的是**这次新增的那批**消息。
 /// 这里只记路径和数量，不读、不回显聊天正文。
 public struct HaiyinHandoff: Equatable, Sendable {
     public let chat: String
@@ -21,31 +22,33 @@ public struct HaiyinHandoff: Equatable, Sendable {
         now: Date = Date(),
         timeZone: TimeZone = .current
     ) throws -> HaiyinHandoff {
-        let insights = (try? WeChatBatchInsightsReader.read(urls: urls)) ?? WeChatBatchInsights()
+        let rawInsights = (try? WeChatBatchInsightsReader.read(urls: urls, timeZone: timeZone)) ?? WeChatBatchInsights()
         let exportName = exportChatName(
             groupName: groupName,
-            senders: insights.senders,
+            senders: rawInsights.senders,
             now: now,
             timeZone: timeZone
         )
 
-        let notes = try KnowledgeDelivery.deliver(
+        let delivered = try KnowledgeDelivery.deliverDetailed(
             urls: urls,
             folderPath: folderPath,
             subfolder: subfolder,
             chatName: exportName,
-            sceneName: nil
+            sceneName: nil,
+            timeZone: timeZone
         )
-        let markdownURLs = notes.filter { $0.pathExtension.lowercased() == "md" }
+        let markdownURLs = delivered.markdownURLs.filter { $0.pathExtension.lowercased() == "md" }
         guard !markdownURLs.isEmpty else { throw KnowledgeDelivery.Failure.unreadableArchive }
 
         let chat = DeskCLIBridge.chatName(groupName: exportName, markdownURLs: markdownURLs)
+        let batch = delivered.batchInsights
         let meta = HaiyinInboxMeta(
             chat: chat,
-            start: insights.start,
-            end: insights.end,
-            senders: Array(insights.senders),
-            messageCount: insights.messageCount,
+            start: batch.start,
+            end: batch.end,
+            senders: Array(batch.senders),
+            messageCount: batch.messageCount,
             timeZone: timeZone
         )
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
@@ -55,7 +58,10 @@ public struct HaiyinHandoff: Equatable, Sendable {
         return HaiyinHandoff(
             chat: chat,
             markdownURLs: markdownURLs,
-            files: DeskCLIBridge.inboxFiles(markdownURLs: markdownURLs),
+            files: DeskCLIBridge.inboxFiles(
+                markdownURLs: markdownURLs,
+                addedAttachments: delivered.addedAttachments
+            ),
             metaURL: metaURL,
             meta: meta
         )

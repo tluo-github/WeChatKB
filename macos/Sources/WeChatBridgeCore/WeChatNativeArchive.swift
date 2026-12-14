@@ -16,13 +16,17 @@ public enum WeChatNativeArchive {
 
     /// Metadata is optional. A new text format can still be named and merged,
     /// and its original bytes remain available alongside the combined text.
-    public static func transcript(_ data: Data, checkCancellation: () throws -> Void = {}) throws -> Transcript? {
+    public static func transcript(
+        _ data: Data,
+        timeZone: TimeZone = .current,
+        checkCancellation: () throws -> Void = {}
+    ) throws -> Transcript? {
         var candidates: [Transcript] = []
         for entry in try directory(data) where entry.name.lowercased().hasSuffix(".txt") && entry.expanded <= 16_777_216 {
             try checkCancellation()
             let body = try read(entry, from: data, collect: true, checkCancellation: checkCancellation)
             guard let text = String(data: body, encoding: .utf8) else { continue }
-            candidates.append(Transcript(path: entry.name, body: text, records: try? WeChatTranscriptRecord.parse(text)))
+            candidates.append(Transcript(path: entry.name, body: text, records: try? WeChatTranscriptRecord.parse(text, timeZone: timeZone)))
         }
         if let native = candidates.first(where: { ($0.path as NSString).lastPathComponent == "聊天记录.txt" }) { return native }
         return candidates.max { ($0.records?.count ?? 0) < ($1.records?.count ?? 0) }

@@ -7,7 +7,7 @@
 
 ## What you can do
 
-- Export conversations to Markdown with their images, attachments, and original ZIP archives. Repeat exports for the same conversation merge into one deduplicated file.
+- Export conversations to Markdown with their images and attachments (without keeping the raw ZIP archive). Repeat exports for the same conversation merge into one deduplicated file.
 - Collect large conversations in batches of up to 100 messages, then merge and export them together.
 - Send a Markdown path and an optional scene prompt to the terminal running Codex, Claude Code, or agy. On macOS, the default is iTerm2, with Terminal as the fallback.
 
@@ -19,7 +19,7 @@ WeChatKB receives conversations you explicitly share. Markdown export works offl
 2. Open WeChatKB and enable the destinations you want under Settings → Entries.
 3. In WeChat for macOS 4.1.13 or later, select messages → Merge forward → Forward to other apps → choose a WeChatKB entry.
 
-The default export folder is `~/Documents/微信流/` (`~/Documents/WeChatKB/` up to v1.0.3, migrated automatically). Each conversation has a Markdown file, an `attachments/` folder, and an `archives/` folder. Using automatic paste requires Accessibility permission.
+The default export folder is `~/Documents/微信流/` (`~/Documents/WeChatKB/` up to v1.0.3, migrated automatically). Each conversation has a Markdown file and an `attachments/` folder. Using automatic paste requires Accessibility permission.
 
 ## What’s new in v1.0.6
 
