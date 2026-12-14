@@ -5,7 +5,7 @@ import Testing
 struct DeskCLIBridgeTests {
     // MARK: - desk-cli inbox 参数
 
-    @Test("inbox 参数：特殊群名与路径原样进 argv，三家 AI 对应 desk-cli 的工具名")
+    @Test("inbox 参数：特殊群名与路径原样进 argv，固定传 --agent claude、不再传 --pick")
     func inboxArgumentsKeepSpecialCharacters() {
         let dir = "/private/tmp/微信流 交接/群聊（测试）  O'Neil's  笔记"
         let md = URL(fileURLWithPath: "\(dir)/2026  群聊'摘要'（全角）.md")
@@ -14,8 +14,6 @@ struct DeskCLIBridgeTests {
 
         let args = DeskCLIBridge.inboxArguments(
             chat: chat,
-            agent: .claudeCode,
-            picking: .never,
             metaPath: "/private/tmp/微信流 交接/meta.json",
             files: [md, photo]
         )
@@ -30,28 +28,18 @@ struct DeskCLIBridgeTests {
             md.path,
             photo.path,
         ])
+        #expect(!args.contains("--pick"))
 
-        let codex = DeskCLIBridge.inboxArguments(chat: "群", agent: .codex, picking: .never, metaPath: nil, files: [md])
-        #expect(codex[6] == "codex")
-        #expect(!codex.contains("--meta"))
-        let agy = DeskCLIBridge.inboxArguments(chat: "群", agent: .agy, picking: .never, metaPath: "", files: [md])
-        #expect(agy[6] == "agy")
-        #expect(!agy.contains("--meta"))
-    }
-
-    @Test("inbox 参数：技能面板三档分别对应 不带 / --pick new / --pick")
-    func inboxArgumentsSkillPicking() {
-        let md = URL(fileURLWithPath: "/tmp/群/群.md")
-        func flags(_ picking: HaiyinSkillPicking) -> [String] {
-            let args = DeskCLIBridge.inboxArguments(chat: "群", agent: .claudeCode, picking: picking, metaPath: nil, files: [md])
-            let start = args.firstIndex(of: "claude")! + 1
-            let end = args.firstIndex(of: "--json")!
-            return Array(args[start..<end])
-        }
-        #expect(flags(.never) == [])
-        #expect(flags(.newChat) == ["--pick", "new"])
-        #expect(flags(.always) == ["--pick"])
-        #expect(HaiyinSkillPicking.default == .newChat)
+        let withoutMeta = DeskCLIBridge.inboxArguments(chat: "群", metaPath: nil, files: [md])
+        #expect(withoutMeta[5] == "--agent")
+        #expect(withoutMeta[6] == "claude")
+        #expect(!withoutMeta.contains("--pick"))
+        #expect(!withoutMeta.contains("--meta"))
+        let emptyMeta = DeskCLIBridge.inboxArguments(chat: "群", metaPath: "", files: [md])
+        #expect(emptyMeta[5] == "--agent")
+        #expect(emptyMeta[6] == "claude")
+        #expect(!emptyMeta.contains("--pick"))
+        #expect(!emptyMeta.contains("--meta"))
     }
 
     // MARK: - 交哪些文件、群名

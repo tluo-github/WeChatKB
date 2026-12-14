@@ -66,8 +66,6 @@ final class DeskCLIRunner: Sendable {
     /// 开好会话后由海印自己切到前台，这里不再调 `focus`。
     func submitInbox(
         chat: String,
-        agent: AgentID,
-        picking: HaiyinSkillPicking,
         metaURL: URL?,
         files: [URL],
         timeout: TimeInterval = 15
@@ -87,8 +85,6 @@ final class DeskCLIRunner: Sendable {
         _ = await launchITerm()
         let arguments = DeskCLIBridge.inboxArguments(
             chat: chat,
-            agent: agent,
-            picking: picking,
             metaPath: metaURL?.path,
             files: files
         )

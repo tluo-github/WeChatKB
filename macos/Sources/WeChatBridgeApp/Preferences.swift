@@ -25,8 +25,6 @@ final class Preferences: ObservableObject {
         static let folderDeliverySubfolder = "com.wechatkb.folderDeliverySubfolder"
         static let cliTerminalBundleIdentifier = "com.wechatkb.cliTerminalBundleIdentifier"
         static let cliExportMarkdownBeforePaste = "com.wechatkb.cliExportMarkdownBeforePaste"
-        static let haiyinAgent = "com.wechatkb.haiyinAgent.v1"
-        static let haiyinSkillPicking = "com.wechatkb.haiyinSkillPicking.v1"
         static let exportFolderMigrated = "com.wechatkb.exportFolderMigrated.v1"
     }
 
@@ -71,9 +69,6 @@ final class Preferences: ObservableObject {
             ?? Self.defaultFolderDeliverySubfolder
         cliTerminalBundleIdentifier = defaults.string(forKey: Key.cliTerminalBundleIdentifier) ?? ""
         cliExportMarkdownBeforePaste = defaults.object(forKey: Key.cliExportMarkdownBeforePaste) as? Bool ?? true
-        haiyinAgent = defaults.string(forKey: Key.haiyinAgent).flatMap(AgentID.parse) ?? .claudeCode
-        haiyinSkillPicking = defaults.string(forKey: Key.haiyinSkillPicking)
-            .flatMap(HaiyinSkillPicking.init(rawValue:)) ?? .default
         // 「发给 Codex / Claude Code / agy」不再走海印（v1.0.6 起），旧开关直接清掉。
         defaults.removeObject(forKey: "com.wechatkb.preferAgentDesk.v1")
     }
@@ -172,16 +167,6 @@ final class Preferences: ObservableObject {
     /// paste the `.md` file path instead of the raw `.zip` path.
     @Published var cliExportMarkdownBeforePaste: Bool {
         didSet { defaults.set(cliExportMarkdownBeforePaste, forKey: Key.cliExportMarkdownBeforePaste) }
-    }
-
-    /// 「到海印处理」时由海印开哪个 AI（`desk-cli inbox --agent`）。
-    @Published var haiyinAgent: AgentID {
-        didSet { defaults.set(haiyinAgent.rawValue, forKey: Key.haiyinAgent) }
-    }
-
-    /// 「到海印处理」时要不要弹出海印的技能面板（`desk-cli inbox --pick`）。
-    @Published var haiyinSkillPicking: HaiyinSkillPicking {
-        didSet { defaults.set(haiyinSkillPicking.rawValue, forKey: Key.haiyinSkillPicking) }
     }
 
     func selectSceneForNextForward(id: String) {

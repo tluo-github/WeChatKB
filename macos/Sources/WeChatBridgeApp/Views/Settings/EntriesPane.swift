@@ -23,7 +23,6 @@ struct EntriesPane: View {
                 folderPath: preferences.folderDeliveryPath,
                 cliTerminalName: resolvedCLITerminalName,
                 haiyinAvailable: isHaiyinAvailable,
-                haiyinAgentName: preferences.haiyinAgent.displayName,
                 customTargetCount: targets.targets.count
             ) { action in
                 switch action {
@@ -183,64 +182,14 @@ struct EntriesPane: View {
         }
     }
 
-    /// 「到海印处理」只有两样可调：开哪个 AI、要不要弹技能面板。技能本身在海印里维护。
+    /// 「到海印处理」设置：技能、AI 和账号都改由海印收件面板每次选，这里只保留说明。
     private var haiyinSettings: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            VStack(spacing: 0) {
-                SettingRow(
-                    title: L10n.text("由海印开哪个 AI"),
-                    detail: L10n.text("海印在技能声明的工作目录里新开这个 AI 的会话。"),
-                    alignment: .center
-                ) {
-                    Picker(L10n.text("由海印开哪个 AI"), selection: $preferences.haiyinAgent) {
-                        ForEach(AgentID.allCases) { agent in
-                            Text(agent.displayName).tag(agent)
-                        }
-                    }
-                    .labelsHidden()
-                    .frame(width: SettingsControlMetrics.actionWidth)
-                }
-                .padding(Space.m)
-
-                Rectangle()
-                    .fill(Theme.stroke)
-                    .frame(height: Stroke.hairline)
-                    .padding(.leading, Space.m)
-
-                SettingRow(
-                    title: L10n.text("技能面板"),
-                    detail: haiyinPickingDetail,
-                    alignment: .center
-                ) {
-                    Picker(L10n.text("技能面板"), selection: $preferences.haiyinSkillPicking) {
-                        Text(L10n.text("从不弹")).tag(HaiyinSkillPicking.never)
-                        Text(L10n.text("新群才弹")).tag(HaiyinSkillPicking.newChat)
-                        Text(L10n.text("每次都弹")).tag(HaiyinSkillPicking.always)
-                    }
-                    .labelsHidden()
-                    .frame(width: SettingsControlMetrics.actionWidth)
-                }
-                .padding(Space.m)
-            }
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                    .strokeBorder(Theme.stroke, lineWidth: Stroke.hairline)
-            )
-
             if isHaiyinAvailable {
-                Notice(L10n.text("技能、群名记忆和收件记录都在海印的设置里管理；海印没接住时，内容会放进剪贴板。"))
+                Notice(L10n.text("技能、AI 和账号都在海印收件面板里选；海印没接住时，内容会放进剪贴板。"))
             } else {
                 Notice(L10n.text("没有检测到海印。装好海印（/Applications/海印.app）后这个入口才能用。"))
             }
-        }
-    }
-
-    private var haiyinPickingDetail: String {
-        switch preferences.haiyinSkillPicking {
-        case .never: return L10n.text("不弹面板：按群记住的技能处理，没记过就让 AI 自己选。")
-        case .newChat: return L10n.text("第一次转来的群弹面板点一下，以后自动沿用。")
-        case .always: return L10n.text("每次都弹面板，让你点选技能。")
         }
     }
 
