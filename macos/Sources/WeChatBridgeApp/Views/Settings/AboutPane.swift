@@ -32,6 +32,13 @@ struct AboutPane: View {
             appHeader
             divider
 
+            aboutSection(title: L10n.text("名字由来"), systemImage: "drop") {
+                paragraph(L10n.text("微信里的聊天、图片、文件像水一样流进来，变成本机文件，可以存进知识库，也可以交给海印让 AI 处理。"))
+            }
+            .padding(.vertical, Space.xl)
+
+            divider
+
             aboutSection(title: L10n.text("本地隐私保障"), systemImage: "lock.shield") {
                 paragraph(L10n.text("纯本地离线运行，不包含任何联网请求、云端账号或自动更新，聊天记录与附件只保存在本机。"))
             }
@@ -51,6 +58,13 @@ struct AboutPane: View {
                 licenseButton
             }
             .padding(.vertical, Space.xl)
+
+            divider
+
+            Text(L10n.text("海印家族：海印 · 微信流 · 知量 · 总持（筹备中）"))
+                .font(Typo.paneCaption)
+                .foregroundStyle(Theme.inkSecondary)
+                .padding(.top, Space.l)
         }
         .sheet(isPresented: $showingLicenses) {
             LicenseSheet()
