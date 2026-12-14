@@ -552,6 +552,9 @@
 "当前使用：%@（优先 iTerm2，未安装时回退终端）" = "Active: %@ (prefers iTerm2, falls back to Terminal)";
 "把聊天记录转成标准 Markdown 与附件，按聊天名归档到知识库。" = "Converts chats into standard Markdown and attachments, archived by chat name.";
 "按聊天名归档为独立目录，含 Markdown、attachments 与 archives。" = "Archived into one folder per chat with Markdown, attachments, and archives.";
+"名字由来" = "The Meaning Behind the Name";
+"微信里的聊天、图片、文件像水一样流进来，变成本机文件，可以存进知识库，也可以交给海印让 AI 处理。" = "Chats, images, and files flow in from WeChat like water and become files on your Mac. You can save them to a knowledge base or send them to Haiyin for AI processing.";
+"海印家族：海印 · 微信流 · 知量 · 总持（筹备中）" = "Haiyin family: Haiyin · WeChatBridge · Zhiliang · Zongchi (in planning)";
 "本地隐私保障" = "Local Privacy Guarantee";
 "目标终端" = "Target Terminal";
 "知识库目录" = "Knowledge Base Folder";
