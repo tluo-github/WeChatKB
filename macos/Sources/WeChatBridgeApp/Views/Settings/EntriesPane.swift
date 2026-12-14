@@ -123,7 +123,7 @@ struct EntriesPane: View {
 
             SettingRow(
                 title: L10n.text("子文件夹"),
-                detail: L10n.text("按聊天名归档为独立目录，含 Markdown、attachments 与 archives。"),
+                detail: L10n.text("按聊天名归档为独立目录，含 Markdown 与 attachments。"),
                 alignment: .center
             ) {
                 TextField(L10n.text("子文件夹"), text: $preferences.folderDeliverySubfolder)

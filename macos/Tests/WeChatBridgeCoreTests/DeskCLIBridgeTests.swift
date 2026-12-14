@@ -44,30 +44,25 @@ struct DeskCLIBridgeTests {
 
     // MARK: - 交哪些文件、群名
 
-    @Test("交给海印的文件：md 加同级 attachments/ 与 archives/ 下全部文件，去重、按路径排序")
-    func inboxFilesCollectMarkdownAndAttachments() {
+    @Test("交给海印的文件：只收 md 和本次新增附件，排除 archives/ 里的 zip，去重、按路径排序")
+    func inboxFilesCollectMarkdownAndAddedAttachmentsOnly() {
         let md = URL(fileURLWithPath: "/x/项目群/项目群.md")
         let attachments = URL(fileURLWithPath: "/x/项目群/attachments", isDirectory: true)
         let files = DeskCLIBridge.inboxFiles(
             markdownURLs: [md, md, URL(fileURLWithPath: "/x/项目群/archives/a.zip")],
-            attachmentFiles: { dir in
-                if dir.lastPathComponent == "archives" {
-                    return [URL(fileURLWithPath: "/x/项目群/archives/聊天记录.zip")]
-                }
-                #expect(dir.standardizedFileURL.path == attachments.path)
-                return [
-                    attachments.appendingPathComponent("b 10.png"),
-                    attachments.appendingPathComponent("b 2.png"),
-                    attachments.appendingPathComponent("子目录/c.jpg"),
-                ]
-            }
+            addedAttachments: [
+                attachments.appendingPathComponent("b 10.png"),
+                attachments.appendingPathComponent("b 2.png"),
+                attachments.appendingPathComponent("b 2.png"),
+                attachments.appendingPathComponent("子目录/c.jpg"),
+                URL(fileURLWithPath: "/x/项目群/archives/聊天记录.zip"),
+            ]
         )
         let paths = files.map(\.path)
         #expect(paths.first == md.path)
-        #expect(paths.count == 5)
-        #expect(paths.last == "/x/项目群/archives/聊天记录.zip")
+        #expect(paths.count == 4)
+        #expect(!paths.contains { $0.contains("/archives/") })
         #expect(Set(paths) == [
-            "/x/项目群/archives/聊天记录.zip",
             md.path,
             "/x/项目群/attachments/b 2.png",
             "/x/项目群/attachments/b 10.png",

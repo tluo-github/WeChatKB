@@ -248,7 +248,7 @@ final class ActionRunner {
         )
     }
 
-    /// 导出微信聊天记录到 `<folder>/<subfolder>/<chatName>/<chatName>.md` 及 `attachments/`、`archives/`。
+    /// 导出微信聊天记录到 `<folder>/<subfolder>/<chatName>/<chatName>.md` 及 `attachments/`。
     private func deliverToFolder(
         _ arrival: ArrivedBatch,
         context: SceneCoordinator.Selection,
@@ -350,8 +350,8 @@ final class ActionRunner {
         }
     }
 
-    /// 「到海印处理」：先照常存进 Markdown 知识库（`~/Documents/微信流/<聊天名>/`，含原始导出包），
-    /// 再把知识库里的**长期路径**交给海印（`desk-cli inbox`），命令返回后这些文件原样保留。
+    /// 「到海印处理」：先照常存进 Markdown 知识库（`~/Documents/微信流/<聊天名>/`，不含原始 ZIP），
+    /// 再把 `<聊天名>.md` 和本次新增附件的**长期路径**交给海印（`desk-cli inbox`），命令返回后这些文件原样保留。
     /// 选技能、定工作目录、写开场白、开会话、切前台全由海印做；微信流只交文件和聊天信息。
     /// 海印失败或超时：把知识库里的 `.md` 路径放进剪贴板兜底。
     private func deliverToHaiyin(

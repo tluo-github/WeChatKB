@@ -226,12 +226,11 @@ public enum DeskCLIBridge {
         return candidates.first(where: isExecutable) ?? candidates[0]
     }
 
-    /// 交给海印的文件：每个 `.md`，再加它同级 `attachments/`（图片等附件）和 `archives/`（原始微信导出包）
-    /// 里的全部文件（含子目录，按路径排序）。海印收件时按公共前缀保留这两层，
-    /// Markdown 里的图片链接和开头的原始导出包链接都不会断。
+    /// 交给海印的文件：每个 `.md`，再加这次新增的附件（按路径自然排序、去重）。
+    /// 不再附带任何 `archives/` 里的原始微信 ZIP，也不重复带以前批次的旧附件。
     public static func inboxFiles(
         markdownURLs: [URL],
-        attachmentFiles: (URL) -> [URL] = DeskCLIBridge.regularFiles(under:)
+        addedAttachments: [URL]
     ) -> [URL] {
         var result: [URL] = []
         var seen = Set<String>()
@@ -240,17 +239,22 @@ public enum DeskCLIBridge {
                 result.append(url)
             }
         }
-        for markdown in markdownURLs where markdown.pathExtension.lowercased() == "md" {
-            add(markdown)
-            for folder in [MarkdownNote.attachmentsDirectoryName, MarkdownNote.archivesDirectoryName] {
-                let sibling = markdown
-                    .deletingLastPathComponent()
-                    .appendingPathComponent(folder, isDirectory: true)
-                attachmentFiles(sibling)
-                    .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-                    .forEach(add)
-            }
+        let validMarkdowns = markdownURLs.filter { $0.pathExtension.lowercased() == "md" }
+        let forbiddenArchivesPrefixes = validMarkdowns.map {
+            $0.deletingLastPathComponent()
+                .appendingPathComponent("archives", isDirectory: true)
+                .standardizedFileURL.path + "/"
         }
+        for markdown in validMarkdowns {
+            add(markdown)
+        }
+        addedAttachments
+            .filter { url in
+                let path = url.standardizedFileURL.path
+                return !forbiddenArchivesPrefixes.contains { path.hasPrefix($0) }
+            }
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+            .forEach(add)
         return result
     }
 

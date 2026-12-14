@@ -31,12 +31,16 @@ public struct WeChatBatchInsights: Equatable, Sendable {
 }
 
 public enum WeChatBatchInsightsReader {
-    public static func read(urls: [URL], checkCancellation: () throws -> Void = {}) throws -> WeChatBatchInsights {
+    public static func read(
+        urls: [URL],
+        timeZone: TimeZone = .current,
+        checkCancellation: () throws -> Void = {}
+    ) throws -> WeChatBatchInsights {
         var result = WeChatBatchInsights()
         for url in urls where url.pathExtension.lowercased() == "zip" {
             try checkCancellation()
             let data = try Data(contentsOf: url, options: .mappedIfSafe)
-            guard let transcript = try? WeChatNativeArchive.transcript(data, checkCancellation: checkCancellation) else { continue }
+            guard let transcript = try? WeChatNativeArchive.transcript(data, timeZone: timeZone, checkCancellation: checkCancellation) else { continue }
             var one = WeChatBatchInsights(start: transcript.start, end: transcript.end)
             if let records = transcript.records {
                 one.senders = Set(records.map(\.sender).map(GroupName.normalizeSender).filter { !$0.isEmpty })
