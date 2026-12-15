@@ -55,7 +55,7 @@ let package = Package(
             name: "WeChatBridgeDeliveryTests",
             dependencies: ["WeChatBridgeApp", "WeChatBridgeCore"],
             path: "Tests",
-            exclude: ["WeChatBridgeCoreTests", "WeChatBridgeAppTests"],
+            exclude: ["WeChatBridgeCoreTests", "WeChatBridgeAppTests", "FolderDeliveryTests.swift"],
             sources: ["DeliveryNotifierTests.swift", "KnowledgeDeliveryTests.swift"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),

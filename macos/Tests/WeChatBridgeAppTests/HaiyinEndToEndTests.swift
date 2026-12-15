@@ -9,7 +9,7 @@ import WeChatBridgeCore
 ///
 /// `WECHATKB_E2E_CHAT` 可换群名，设成空串模拟读不到群名；
 /// `WECHATKB_E2E_KB` 指定知识库根目录（不设就用临时目录，海印会把临时目录里的材料复制一份）。
-/// 走的是「到海印处理」同一条路：临时导出 → meta.json → 真实 `desk-cli inbox`，
+/// 走的是「到海印处理」同一条路：临时导出 → meta.json → 真实 `haiyin inbox`，
 /// 会触发海印收件面板（或在旧版海印里直接新开 AI 会话）。
 struct HaiyinEndToEndTests {
     private static let enabled = ProcessInfo.processInfo.environment["WECHATKB_E2E_HAIYIN"] != nil
@@ -17,7 +17,7 @@ struct HaiyinEndToEndTests {
     /// 与 KnowledgeDeliveryTests 相同的微信导出：三条消息 + 一个附件。
     private let storedZIP = "UEsDBBQAAAgAAMBAJV0fGRySiQAAAIkAAAAQAAAA6IGK5aSp6K6w5b2VLnR4dMK355SyCjIwMjblubQ55pyINeaXpSAwODowNQrkvaDlpb0K56ys5LqM6KGMCgrCt+S5mQoyMDI25bm0OeaciDXml6UgMDg6MDUK5L2g5aW9CuesrOS6jOihjAoKwrfnlLIKMjAyNuW5tDnmnIg15pelIDA4OjA2CmltYWdlcy9waG90by5wbmcKUEsDBBQAAAAAAMBAJV2KfiaRIAAAACAAAAAQAAAAaW1hZ2VzL3Bob3RvLnBuZwABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fUEsBAhQDFAAACAAAwEAlXR8ZHJKJAAAAiQAAABAAAAAAAAAAAAAAAIABAAAAAOiBiuWkqeiusOW9lS50eHRQSwECFAMUAAAAAADAQCVdin4mkSAAAAAgAAAAEAAAAAAAAAAAAAAAgAG3AAAAaW1hZ2VzL3Bob3RvLnBuZ1BLBQYAAAAAAgACAHwAAAAFAQAAAAA="
 
-    @Test("联调：到海印处理（真实 desk-cli）", .enabled(if: enabled))
+    @Test("联调：到海印处理（真实 haiyin）", .enabled(if: enabled))
     func handOffToRealHaiyin() async throws {
         let environment = ProcessInfo.processInfo.environment
         let rawChat = environment["WECHATKB_E2E_CHAT"] ?? "微信流联调测试群"
@@ -42,7 +42,7 @@ struct HaiyinEndToEndTests {
             subfolder: "",
             staging: staging
         )
-        let runner = DeskCLIRunner()
+        let runner = HaiyinRunner()
         #expect(runner.isAvailable)
 
         let started = Date()
@@ -53,15 +53,15 @@ struct HaiyinEndToEndTests {
         )
         let seconds = Date().timeIntervalSince(started)
 
-        print("E2E desk-cli: \(runner.executableURL.path)")
-        print("E2E 参数: \(DeskCLIBridge.inboxArguments(chat: handoff.chat, metaPath: handoff.metaURL.path, files: handoff.files).joined(separator: " | "))")
+        print("E2E haiyin: \(runner.executableURL.path)")
+        print("E2E 参数: \(HaiyinBridge.inboxArguments(chat: handoff.chat, metaPath: handoff.metaURL.path, files: handoff.files).joined(separator: " | "))")
         print("E2E 聊天名: \(handoff.chat)  md: \(handoff.markdownURLs.map(\.path))")
         print("E2E 用时: \(String(format: "%.1f", seconds)) 秒")
         print("E2E 结果: succeeded=\(evaluation.succeeded) pending=\(evaluation.isPending) message=\(evaluation.message ?? "-")")
         if let result = evaluation.result {
             print("E2E 返回: skill=\(result.skill ?? "null") skillSource=\(result.skillSource?.rawValue ?? "null") member=\(result.member ?? "null") workspace=\(result.workspace ?? "null") inboxDir=\(result.inboxDir ?? "null") warnings=\(result.warnings)")
         }
-        print("E2E 提示: \(DeskCLIBridge.successSummary(for: evaluation))")
+        print("E2E 提示: \(HaiyinBridge.successSummary(for: evaluation))")
 
         #expect(evaluation.succeeded)
         #expect(seconds < 15)

@@ -19,7 +19,7 @@ extension UNUserNotificationCenter: DeliveryNotificationCenter {}
 final class DeliveryNotifier: NSObject, UNUserNotificationCenterDelegate {
     nonisolated static let folderCategoryIdentifier = "folderDelivery"
     nonisolated static let revealActionIdentifier = "revealInFinder"
-    nonisolated static let deskDeliveryCategoryIdentifier = "deskDelivery"
+    nonisolated static let haiyinDeliveryCategoryIdentifier = "haiyinDelivery"
 
     private nonisolated static let revealPathsKey = "revealPaths"
 
@@ -49,7 +49,7 @@ final class DeliveryNotifier: NSObject, UNUserNotificationCenterDelegate {
         await add(
             title: summary,
             body: nil,
-            category: Self.deskDeliveryCategoryIdentifier,
+            category: Self.haiyinDeliveryCategoryIdentifier,
             userInfo: [:]
         )
     }
@@ -65,7 +65,7 @@ final class DeliveryNotifier: NSObject, UNUserNotificationCenterDelegate {
         await add(
             title: L10n.format("发给 %@ 失败", targetName),
             body: body,
-            category: Self.deskDeliveryCategoryIdentifier,
+            category: Self.haiyinDeliveryCategoryIdentifier,
             userInfo: [:]
         )
     }

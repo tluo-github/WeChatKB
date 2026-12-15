@@ -23,7 +23,7 @@ The default export folder is `~/Documents/微信流/` (`~/Documents/WeChatKB/` u
 
 ## What’s new in v1.0.6
 
-- **New “Hand Off to Haiyin” entry**: When Haiyin is installed, forwarding a WeChat chat to “Hand Off to Haiyin” exports just that batch as Markdown plus attachments and hands it, with the chat name, time range and senders, to Haiyin (`desk-cli inbox`). Haiyin decides the skill, the working folder, the opening message, and brings the session to the front.
+- **New “Hand Off to Haiyin” entry**: When Haiyin is installed, forwarding a WeChat chat to “Hand Off to Haiyin” exports just that batch as Markdown plus attachments and hands it, with the chat name, time range and senders, to Haiyin (`haiyin inbox`). Haiyin decides the skill, the working folder, the opening message, and brings the session to the front.
 - **Skill picker modes**: Settings → Entries → Hand Off to Haiyin chooses which AI Haiyin opens (Claude Code by default) and when Haiyin shows its skill picker: Never / New Chats Only (default) / Every Time. The confirmation says which skill was used and whether it was remembered, picked, or left to the AI.
 - **Knowledge base copy every time**: The chat (with the original WeChat export) is always saved to `~/Documents/微信流` first, then handed to Haiyin. If Haiyin is missing, fails, or does not answer within 15 seconds, the `.md` path goes to the clipboard, with Haiyin’s reason in the notice.
 - **Codex / Claude Code / agy entries are back to plain terminal paste**: they no longer go through Haiyin.

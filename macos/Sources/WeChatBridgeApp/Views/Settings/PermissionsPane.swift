@@ -34,7 +34,7 @@ struct PermissionsPane: View {
 
             Notice(L10n.text("辅助功能不会弹系统授权框，需要把 WeChatBridge 拖进列表；授权后立即生效，不必重启。"))
 
-            if DeskCLIRunner().isAvailable {
+            if HaiyinRunner().isAvailable {
                 Notice(L10n.text("「到海印处理」不需要辅助功能权限；首次使用可能触发系统「微信流想控制 iTerm2」的自动化授权。"))
             }
         }

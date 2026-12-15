@@ -1,12 +1,12 @@
 import Foundation
 
-/// 海印 `desk-cli` 对应的 AI 工具标识。
-public enum DeskTool: String, Codable, Hashable, CaseIterable, Sendable {
+/// 海印 `haiyin` 对应的 AI 工具标识。
+public enum HaiyinTool: String, Codable, Hashable, CaseIterable, Sendable {
     case claude
     case codex
     case agy
 
-    public static func matching(_ agent: AgentID) -> DeskTool {
+    public static func matching(_ agent: AgentID) -> HaiyinTool {
         switch agent {
         case .codex: return .codex
         case .claudeCode: return .claude
@@ -15,7 +15,7 @@ public enum DeskTool: String, Codable, Hashable, CaseIterable, Sendable {
     }
 }
 
-/// 海印定下技能的方式（`desk-cli inbox --json` 的 `skillSource`）。
+/// 海印定下技能的方式（`haiyin inbox --json` 的 `skillSource`）。
 public enum HaiyinSkillSource: String, Codable, Hashable, Sendable {
     case specified
     case picked
@@ -75,8 +75,8 @@ public struct HaiyinInboxMeta: Codable, Equatable, Sendable {
     }
 }
 
-/// `desk-cli inbox --json` 的返回结果。
-public struct DeskInboxResult: Decodable, Equatable, Sendable {
+/// `haiyin inbox --json` 的返回结果。
+public struct HaiyinInboxResult: Decodable, Equatable, Sendable {
     public var ok: Bool
     public var pending: Bool
     public var agent: String?
@@ -144,16 +144,16 @@ public struct DeskInboxResult: Decodable, Equatable, Sendable {
     }
 }
 
-/// `desk-cli inbox` 执行结果判定。
-public struct DeskInboxEvaluation: Equatable, Sendable {
+/// `haiyin inbox` 执行结果判定。
+public struct HaiyinInboxEvaluation: Equatable, Sendable {
     public let succeeded: Bool
-    public let result: DeskInboxResult?
+    public let result: HaiyinInboxResult?
     public let message: String?
     public let iTermNotRunning: Bool
 
     public init(
         succeeded: Bool,
-        result: DeskInboxResult? = nil,
+        result: HaiyinInboxResult? = nil,
         message: String? = nil,
         iTermNotRunning: Bool = false
     ) {
@@ -167,39 +167,39 @@ public struct DeskInboxEvaluation: Equatable, Sendable {
     public var isPending: Bool { succeeded && result?.pending == true }
 }
 
-/// 与海印 `desk-cli` 对接的纯逻辑层（不直接启动子进程，便于单元测试且兼容应用扩展编译约束）。
-public enum DeskCLIBridge {
+/// 与海印 `haiyin` 对接的纯逻辑层（不直接启动子进程，便于单元测试且兼容应用扩展编译约束）。
+public enum HaiyinBridge {
     /// 交给海印时的来源标识。
     public static let inboxSource = "wechatflow"
 
-    /// `desk-cli` 报告 iTerm2 没开、且自己也拉不起来的约定退出码。
+    /// `haiyin` 报告 iTerm2 没开、且自己也拉不起来的约定退出码。
     public static let iTermNotRunningExitCode: Int32 = 4
 
     /// 海印的 Bundle Identifier，用于通过系统查找安装位置。
-    public static let haiyinBundleIdentifier = "local.luotao.desk"
+    public static let haiyinBundleIdentifier = "local.luotao.haiyin"
 
-    /// 依次查找海印的 `desk-cli`（去重保序）：
-    /// 1. `~/.agent-desk/bin/desk-cli`（海印编译安装时自动建的软链）；
-    /// 2. 额外传入的 App 包内 `Contents/MacOS/desk-cli`（例如通过 Bundle ID 定位到的海印）；
-    /// 3. `/Applications/海印.app/Contents/MacOS/desk-cli`（DMG 拖进应用程序时的默认位置）；
-    /// 4. `~/Applications/海印.app/Contents/MacOS/desk-cli`。
+    /// 依次查找海印的 `haiyin`（去重保序）：
+    /// 1. `~/.haiyin/bin/haiyin`（海印编译安装时自动建的软链）；
+    /// 2. 额外传入的 App 包内 `Contents/MacOS/haiyin`（例如通过 Bundle ID 定位到的海印）；
+    /// 3. `/Applications/海印.app/Contents/MacOS/haiyin`（DMG 拖进应用程序时的默认位置）；
+    /// 4. `~/Applications/海印.app/Contents/MacOS/haiyin`。
     public static func candidateExecutableURLs(
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
         extraAppBundleURLs: [URL] = []
     ) -> [URL] {
         let link = homeDirectory
-            .appendingPathComponent(".agent-desk", isDirectory: true)
+            .appendingPathComponent(".haiyin", isDirectory: true)
             .appendingPathComponent("bin", isDirectory: true)
-            .appendingPathComponent("desk-cli", isDirectory: false)
+            .appendingPathComponent("haiyin", isDirectory: false)
         let extraCLIs = extraAppBundleURLs.map {
-            $0.appendingPathComponent("Contents/MacOS/desk-cli", isDirectory: false)
+            $0.appendingPathComponent("Contents/MacOS/haiyin", isDirectory: false)
         }
         let standardApps = [
             URL(fileURLWithPath: "/Applications", isDirectory: true),
             homeDirectory.appendingPathComponent("Applications", isDirectory: true),
         ].map {
             $0.appendingPathComponent("海印.app", isDirectory: true)
-                .appendingPathComponent("Contents/MacOS/desk-cli", isDirectory: false)
+                .appendingPathComponent("Contents/MacOS/haiyin", isDirectory: false)
         }
 
         var result: [URL] = []
@@ -213,7 +213,7 @@ public enum DeskCLIBridge {
         return result
     }
 
-    /// 默认 `desk-cli` 可执行文件路径：取第一个存在且可执行的候选；都没有时返回软链路径。
+    /// 默认 `haiyin` 可执行文件路径：取第一个存在且可执行的候选；都没有时返回软链路径。
     public static func defaultExecutableURL(
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
         extraAppBundleURLs: [URL] = [],
@@ -294,7 +294,7 @@ public enum DeskCLIBridge {
         return L10n.text("微信聊天")
     }
 
-    /// 拼装传给 `Process` 的 `desk-cli inbox` 参数数组（直接走 `argv`，避免 shell 拆分）。
+    /// 拼装传给 `Process` 的 `haiyin inbox` 参数数组（直接走 `argv`，避免 shell 拆分）。
     public static func inboxArguments(
         chat: String,
         metaPath: String?,
@@ -305,7 +305,7 @@ public enum DeskCLIBridge {
             "--source", inboxSource,
             "--chat", chat,
             // 固定传 claude：只为兼容另一台 Mac 上还没更新的旧版海印（旧版要求必须带 --agent）；新版海印改由收件面板选技能、AI 和账号，只把它当默认选中的参考，且不再传 --pick。
-            "--agent", DeskTool.claude.rawValue,
+            "--agent", HaiyinTool.claude.rawValue,
             "--json",
         ]
         if let metaPath, !metaPath.isEmpty {
@@ -316,29 +316,29 @@ public enum DeskCLIBridge {
         return args
     }
 
-    /// 判定 `desk-cli inbox --json` 的执行结果。
+    /// 判定 `haiyin inbox --json` 的执行结果。
     public static func evaluateInboxResult(
         exitCode: Int32,
         stdout: String,
         stderr: String
-    ) -> DeskInboxEvaluation {
+    ) -> HaiyinInboxEvaluation {
         let parsed = parseInboxJSON(stdout)
         let iTermDown = exitCode == iTermNotRunningExitCode
 
         if exitCode == 0 {
             if let parsed, !parsed.ok {
-                return DeskInboxEvaluation(
+                return HaiyinInboxEvaluation(
                     succeeded: false,
                     result: parsed,
                     message: parsed.error ?? parsed.warnings.first ?? extractFailureLine(stderr: stderr, stdout: "")
                 )
             }
-            return DeskInboxEvaluation(succeeded: true, result: parsed)
+            return HaiyinInboxEvaluation(succeeded: true, result: parsed)
         }
 
         let detail = parsed?.error
             ?? extractFailureLine(stderr: stderr, stdout: parsed == nil ? stdout : "")
-        return DeskInboxEvaluation(
+        return HaiyinInboxEvaluation(
             succeeded: false,
             result: parsed,
             message: detail,
@@ -347,7 +347,7 @@ public enum DeskCLIBridge {
     }
 
     /// 成功后给站长看的一句话：写明这次用了哪个技能、是怎么定的。
-    public static func successSummary(for evaluation: DeskInboxEvaluation) -> String {
+    public static func successSummary(for evaluation: HaiyinInboxEvaluation) -> String {
         guard let result = evaluation.result else {
             return L10n.text("已交给海印")
         }
@@ -372,16 +372,16 @@ public enum DeskCLIBridge {
     // MARK: - Helpers
 
     /// 优先把整段输出当 JSON；不行就取最后一个以 `{` 开头的行（容忍前面夹杂的提示文字）。
-    private static func parseInboxJSON(_ stdout: String) -> DeskInboxResult? {
+    private static func parseInboxJSON(_ stdout: String) -> HaiyinInboxResult? {
         let decoder = JSONDecoder()
         let trimmed = stdout.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        if let whole = try? decoder.decode(DeskInboxResult.self, from: Data(trimmed.utf8)) {
+        if let whole = try? decoder.decode(HaiyinInboxResult.self, from: Data(trimmed.utf8)) {
             return whole
         }
         if let start = trimmed.range(of: "\n{", options: .backwards) {
             let tail = String(trimmed[start.upperBound...])
-            if let parsed = try? decoder.decode(DeskInboxResult.self, from: Data(("{" + tail).utf8)) {
+            if let parsed = try? decoder.decode(HaiyinInboxResult.self, from: Data(("{" + tail).utf8)) {
                 return parsed
             }
         }

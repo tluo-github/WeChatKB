@@ -78,7 +78,7 @@ struct EntriesPane: View {
     }
 
     private var isHaiyinAvailable: Bool {
-        DeskCLIRunner().isAvailable
+        HaiyinRunner().isAvailable
     }
 
     private var resolvedCLITerminalName: String {

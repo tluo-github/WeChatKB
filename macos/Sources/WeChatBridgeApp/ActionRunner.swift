@@ -14,7 +14,7 @@ final class ActionRunner {
     private let preferences: Preferences
     private let sceneCoordinator: SceneCoordinator
     private let skills: SkillLibrary
-    private let deskCLIRunner: DeskCLIRunner
+    private let haiyinRunner: HaiyinRunner
     private let toast = ToastPresenter()
     private let notifier: DeliveryNotifier
     private let picker = TargetPickerPanel()
@@ -28,7 +28,7 @@ final class ActionRunner {
         preferences: Preferences,
         sceneCoordinator: SceneCoordinator,
         skills: SkillLibrary,
-        deskCLIRunner: DeskCLIRunner = DeskCLIRunner(),
+        haiyinRunner: HaiyinRunner = HaiyinRunner(),
         notifier: DeliveryNotifier? = nil
     ) {
         self.model = model
@@ -37,7 +37,7 @@ final class ActionRunner {
         self.preferences = preferences
         self.sceneCoordinator = sceneCoordinator
         self.skills = skills
-        self.deskCLIRunner = deskCLIRunner
+        self.haiyinRunner = haiyinRunner
         self.notifier = notifier ?? DeliveryNotifier()
     }
 
@@ -423,7 +423,7 @@ final class ActionRunner {
     }
 
     /// 「到海印处理」：先照常存进 Markdown 知识库（`~/Documents/微信流/<聊天名>/`，不含原始 ZIP），
-    /// 再把 `<聊天名>.md` 和本次新增附件的**长期路径**交给海印（`desk-cli inbox`），命令返回后这些文件原样保留。
+    /// 再把 `<聊天名>.md` 和本次新增附件的**长期路径**交给海印（`haiyin inbox`），命令返回后这些文件原样保留。
     /// 选技能、定工作目录、写开场白、开会话、切前台全由海印做；微信流只交文件和聊天信息。
     /// 海印失败或超时：把知识库里的 `.md` 路径放进剪贴板兜底。
     private func deliverToHaiyin(
@@ -467,7 +467,7 @@ final class ActionRunner {
         let fallbackPlan = PastePlan.make(urls: handoff.markdownURLs, pathOnly: true, prompt: nil)
 
         // 技能、AI 和账号都改由海印收件面板每次选；底层仍固定传 `--agent claude` 兼容尚未更新的旧版海印，不再传 `--pick`。
-        let evaluation = await deskCLIRunner.submitInbox(
+        let evaluation = await haiyinRunner.submitInbox(
             chat: handoff.chat,
             metaURL: handoff.metaURL,
             files: handoff.files
@@ -479,7 +479,7 @@ final class ActionRunner {
                 action: .haiyin,
                 targetName: ShareAction.haiyin.targetDisplayName
             )
-            var summary = DeskCLIBridge.successSummary(for: evaluation)
+            var summary = HaiyinBridge.successSummary(for: evaluation)
             let warnings = evaluation.result?.warnings ?? []
             if !warnings.isEmpty {
                 summary += L10n.format("（提醒：%@）", warnings.joined(separator: "；"))
