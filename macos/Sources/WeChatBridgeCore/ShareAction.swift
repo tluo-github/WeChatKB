@@ -9,8 +9,7 @@ public enum ShareAction: String, Codable, Sendable, CaseIterable {
     /// Export standard Markdown + unpacked attachments + original archive into
     /// the configured knowledge-base folder, organized by chat name.
     case folder
-    /// Hand the chat to 海印 (`desk-cli inbox`), which picks the skill,
-    /// the working folder and opens a dedicated AI session.
+    /// 通过 `haiyin inbox` 把聊天交给海印，由海印选技能、工作目录并开会话。
     case haiyin
     /// Retain this batch for a multi-batch collection (>100 messages).
     case collect

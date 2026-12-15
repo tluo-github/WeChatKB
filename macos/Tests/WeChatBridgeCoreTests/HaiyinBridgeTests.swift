@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import WeChatBridgeCore
 
-struct DeskCLIBridgeTests {
-    // MARK: - desk-cli inbox 参数
+struct HaiyinBridgeTests {
+    // MARK: - haiyin inbox 参数
 
     @Test("inbox 参数：特殊群名与路径原样进 argv，固定传 --agent claude、不再传 --pick")
     func inboxArgumentsKeepSpecialCharacters() {
@@ -12,7 +12,7 @@ struct DeskCLIBridgeTests {
         let photo = URL(fileURLWithPath: "\(dir)/attachments/截图 1.png")
         let chat = "产品群 O'Neil  （全角）"
 
-        let args = DeskCLIBridge.inboxArguments(
+        let args = HaiyinBridge.inboxArguments(
             chat: chat,
             metaPath: "/private/tmp/微信流 交接/meta.json",
             files: [md, photo]
@@ -30,12 +30,12 @@ struct DeskCLIBridgeTests {
         ])
         #expect(!args.contains("--pick"))
 
-        let withoutMeta = DeskCLIBridge.inboxArguments(chat: "群", metaPath: nil, files: [md])
+        let withoutMeta = HaiyinBridge.inboxArguments(chat: "群", metaPath: nil, files: [md])
         #expect(withoutMeta[5] == "--agent")
         #expect(withoutMeta[6] == "claude")
         #expect(!withoutMeta.contains("--pick"))
         #expect(!withoutMeta.contains("--meta"))
-        let emptyMeta = DeskCLIBridge.inboxArguments(chat: "群", metaPath: "", files: [md])
+        let emptyMeta = HaiyinBridge.inboxArguments(chat: "群", metaPath: "", files: [md])
         #expect(emptyMeta[5] == "--agent")
         #expect(emptyMeta[6] == "claude")
         #expect(!emptyMeta.contains("--pick"))
@@ -48,7 +48,7 @@ struct DeskCLIBridgeTests {
     func inboxFilesCollectMarkdownAndAddedAttachmentsOnly() {
         let md = URL(fileURLWithPath: "/x/项目群/项目群.md")
         let attachments = URL(fileURLWithPath: "/x/项目群/attachments", isDirectory: true)
-        let files = DeskCLIBridge.inboxFiles(
+        let files = HaiyinBridge.inboxFiles(
             markdownURLs: [md, md, URL(fileURLWithPath: "/x/项目群/archives/a.zip")],
             addedAttachments: [
                 attachments.appendingPathComponent("b 10.png"),
@@ -75,9 +75,9 @@ struct DeskCLIBridgeTests {
     @Test("群名：优先窗口标题（压平换行），其次 md 文件名，都没有用兜底")
     func chatNameFallbacks() {
         let md = URL(fileURLWithPath: "/x/家长群/家长群.md")
-        #expect(DeskCLIBridge.chatName(groupName: " 产品\n讨论群 ", markdownURLs: [md]) == "产品 讨论群")
-        #expect(DeskCLIBridge.chatName(groupName: "  \n ", markdownURLs: [md]) == "家长群")
-        #expect(DeskCLIBridge.chatName(groupName: nil, markdownURLs: []) == "微信聊天")
+        #expect(HaiyinBridge.chatName(groupName: " 产品\n讨论群 ", markdownURLs: [md]) == "产品 讨论群")
+        #expect(HaiyinBridge.chatName(groupName: "  \n ", markdownURLs: [md]) == "家长群")
+        #expect(HaiyinBridge.chatName(groupName: nil, markdownURLs: []) == "微信聊天")
     }
 
     // MARK: - --meta
@@ -119,10 +119,10 @@ struct DeskCLIBridgeTests {
         {"ok":true,"agent":"claude","skill":"记账","skillSource":"memory","workspace":"/Users/x/账本",
          "inboxDir":"/Users/x/Documents/海印/inbox/20261213-180000-测试群","member":"claude-inbox-1","warnings":["工作目录不存在，已退回默认"]}
         """
-        let evaluation = DeskCLIBridge.evaluateInboxResult(exitCode: 0, stdout: json, stderr: "")
+        let evaluation = HaiyinBridge.evaluateInboxResult(exitCode: 0, stdout: json, stderr: "")
         #expect(evaluation.succeeded)
         #expect(!evaluation.isPending)
-        #expect(evaluation.result == DeskInboxResult(
+        #expect(evaluation.result == HaiyinInboxResult(
             ok: true,
             agent: "claude",
             skill: "记账",
@@ -132,23 +132,23 @@ struct DeskCLIBridgeTests {
             member: "claude-inbox-1",
             warnings: ["工作目录不存在，已退回默认"]
         ))
-        #expect(DeskCLIBridge.successSummary(for: evaluation) == "已在海印开好会话 · 技能：%@（按群记住的）".replacingOccurrences(of: "%@", with: "记账"))
+        #expect(HaiyinBridge.successSummary(for: evaluation) == "已在海印开好会话 · 技能：%@（按群记住的）".replacingOccurrences(of: "%@", with: "记账"))
     }
 
     @Test("pending：等站长点选，技能/成员为 null")
     func evaluatePending() {
         let json = #"{"ok":true,"pending":true,"agent":"claude","skill":null,"skillSource":null,"workspace":null,"inboxDir":"/tmp/inbox/1","member":null,"warnings":[]}"#
-        let evaluation = DeskCLIBridge.evaluateInboxResult(exitCode: 0, stdout: json, stderr: "")
+        let evaluation = HaiyinBridge.evaluateInboxResult(exitCode: 0, stdout: json, stderr: "")
         #expect(evaluation.succeeded)
         #expect(evaluation.isPending)
         #expect(evaluation.result?.member == nil)
-        #expect(DeskCLIBridge.successSummary(for: evaluation) == "已交给海印，请在海印里选技能")
+        #expect(HaiyinBridge.successSummary(for: evaluation) == "已交给海印，请在海印里选技能")
     }
 
     @Test("成功提示：AI 自选、点选、指定、未知来源")
     func successSummaries() {
         func summary(_ json: String) -> String {
-            DeskCLIBridge.successSummary(for: DeskCLIBridge.evaluateInboxResult(exitCode: 0, stdout: json, stderr: ""))
+            HaiyinBridge.successSummary(for: HaiyinBridge.evaluateInboxResult(exitCode: 0, stdout: json, stderr: ""))
         }
         #expect(summary(#"{"ok":true,"skill":null,"skillSource":"auto"}"#) == "已在海印开好会话 · 让 AI 自己选技能")
         #expect(summary(#"{"ok":true,"skill":"  "}"#) == "已在海印开好会话 · 让 AI 自己选技能")
@@ -161,7 +161,7 @@ struct DeskCLIBridgeTests {
 
     @Test("失败：ok:false、非 0 退出带 JSON、只有 stderr、退出码 4、前面夹杂提示文字")
     func evaluateFailures() {
-        let okFalse = DeskCLIBridge.evaluateInboxResult(
+        let okFalse = HaiyinBridge.evaluateInboxResult(
             exitCode: 0,
             stdout: #"{"ok":false,"error":"找不到技能 记账"}"#,
             stderr: ""
@@ -169,7 +169,7 @@ struct DeskCLIBridgeTests {
         #expect(!okFalse.succeeded)
         #expect(okFalse.message == "找不到技能 记账")
 
-        let jsonError = DeskCLIBridge.evaluateInboxResult(
+        let jsonError = HaiyinBridge.evaluateInboxResult(
             exitCode: 2,
             stdout: #"{"ok":false,"message":"参数缺少 --chat"}"#,
             stderr: "usage: ..."
@@ -178,10 +178,10 @@ struct DeskCLIBridgeTests {
         #expect(jsonError.message == "参数缺少 --chat")
         #expect(!jsonError.iTermNotRunning)
 
-        let stderrOnly = DeskCLIBridge.evaluateInboxResult(exitCode: 1, stdout: "", stderr: "\n复制材料失败：磁盘已满\n")
+        let stderrOnly = HaiyinBridge.evaluateInboxResult(exitCode: 1, stdout: "", stderr: "\n复制材料失败：磁盘已满\n")
         #expect(stderrOnly.message == "复制材料失败：磁盘已满")
 
-        let iTerm = DeskCLIBridge.evaluateInboxResult(
+        let iTerm = HaiyinBridge.evaluateInboxResult(
             exitCode: 4,
             stdout: #"{"ok":false,"error":"iTerm2 没开，也没能拉起来"}"#,
             stderr: ""
@@ -190,7 +190,7 @@ struct DeskCLIBridgeTests {
         #expect(iTerm.iTermNotRunning)
         #expect(iTerm.message == "iTerm2 没开，也没能拉起来")
 
-        let noisy = DeskCLIBridge.evaluateInboxResult(
+        let noisy = HaiyinBridge.evaluateInboxResult(
             exitCode: 0,
             stdout: "正在收件…\n{\"ok\":true,\"skill\":\"tf\",\"skillSource\":\"memory\",\"member\":\"m1\"}\n",
             stderr: ""
@@ -199,21 +199,38 @@ struct DeskCLIBridgeTests {
         #expect(noisy.result?.member == "m1")
     }
 
-    // MARK: - 找 desk-cli
+    // MARK: - 找 haiyin
 
-    @Test("没有软链时能回退找到海印.app 内置的 desk-cli")
+    @Test("优先找软链，再找按标识定位的海印和两个常规安装目录，重复路径只保留第一次")
+    func executableSearchOrder() {
+        #expect(HaiyinBridge.haiyinBundleIdentifier == "local.luotao.haiyin")
+        let home = URL(fileURLWithPath: "/Users/test", isDirectory: true)
+        let app = URL(fileURLWithPath: "/Volumes/Tools/海印.app", isDirectory: true)
+        let paths = HaiyinBridge.candidateExecutableURLs(
+            homeDirectory: home,
+            extraAppBundleURLs: [app, app]
+        ).map(\.path)
+        #expect(paths == [
+            "/Users/test/.haiyin/bin/haiyin",
+            "/Volumes/Tools/海印.app/Contents/MacOS/haiyin",
+            "/Applications/海印.app/Contents/MacOS/haiyin",
+            "/Users/test/Applications/海印.app/Contents/MacOS/haiyin",
+        ])
+    }
+
+    @Test("没有软链时能回退找到海印.app 内置的 haiyin")
     func fallbackToBundledHaiyinCLI() {
         let home = URL(fileURLWithPath: "/Users/test", isDirectory: true)
-        let appCLI = URL(fileURLWithPath: "/Applications/海印.app/Contents/MacOS/desk-cli")
+        let appCLI = URL(fileURLWithPath: "/Applications/海印.app/Contents/MacOS/haiyin")
 
-        let resolved = DeskCLIBridge.defaultExecutableURL(
+        let resolved = HaiyinBridge.defaultExecutableURL(
             homeDirectory: home,
             isExecutable: { $0.path == appCLI.path }
         )
         #expect(resolved.path == appCLI.path)
 
-        let link = home.appendingPathComponent(".agent-desk/bin/desk-cli")
-        let preferred = DeskCLIBridge.defaultExecutableURL(
+        let link = home.appendingPathComponent(".haiyin/bin/haiyin")
+        let preferred = HaiyinBridge.defaultExecutableURL(
             homeDirectory: home,
             isExecutable: { $0.path == link.path || $0.path == appCLI.path }
         )

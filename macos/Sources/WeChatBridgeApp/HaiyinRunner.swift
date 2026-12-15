@@ -2,8 +2,8 @@ import AppKit
 import Foundation
 import WeChatBridgeCore
 
-/// 负责探测与静默调用本机海印的 `desk-cli`（优先 `~/.agent-desk/bin/desk-cli`，找不到则查找 `海印.app` 内置）。
-final class DeskCLIRunner: Sendable {
+/// 负责探测与静默调用本机海印的 `haiyin`（优先 `~/.haiyin/bin/haiyin`，找不到则查找 `海印.app` 内置）。
+final class HaiyinRunner: Sendable {
     struct ProcessOutput: Sendable {
         let exitCode: Int32
         let stdout: String
@@ -21,13 +21,13 @@ final class DeskCLIRunner: Sendable {
         }
         let extraApps: [URL]
         if let located = NSWorkspace.shared.urlForApplication(
-            withBundleIdentifier: DeskCLIBridge.haiyinBundleIdentifier
+            withBundleIdentifier: HaiyinBridge.haiyinBundleIdentifier
         ) {
             extraApps = [located]
         } else {
             extraApps = []
         }
-        return DeskCLIBridge.defaultExecutableURL(
+        return HaiyinBridge.defaultExecutableURL(
             extraAppBundleURLs: extraApps,
             isExecutable: fileExists
         )
@@ -42,10 +42,10 @@ final class DeskCLIRunner: Sendable {
             FileManager.default.isExecutableFile(atPath: $0.path)
         },
         execute: @escaping Executor = { url, arguments, timeout in
-            try DeskCLIRunner.runProcess(executableURL: url, arguments: arguments, timeout: timeout)
+            try HaiyinRunner.runProcess(executableURL: url, arguments: arguments, timeout: timeout)
         },
         launchITerm: @escaping ITermLauncher = {
-            await DeskCLIRunner.ensureITermRunning()
+            await HaiyinRunner.ensureITermRunning()
         }
     ) {
         self.fixedExecutableURL = executableURL
@@ -54,12 +54,12 @@ final class DeskCLIRunner: Sendable {
         self.launchITerm = launchITerm
     }
 
-    /// 找到可执行的海印 `desk-cli`（软链或 `海印.app` 内置）时返回 `true`。
+    /// 找到可执行的海印 `haiyin`（软链或 `海印.app` 内置）时返回 `true`。
     var isAvailable: Bool {
         fileExists(executableURL)
     }
 
-    /// 把一个聊天的材料交给海印收件（`desk-cli inbox`）。
+    /// 把一个聊天的材料交给海印收件（`haiyin inbox`）。
     ///
     /// 只调用一次、不重试：海印收件会先复制材料，重试就会多出一份收件。
     /// 调用前先尽量把 iTerm2 拉起来（海印自己也会拉，这里只是让它少等一会儿）；
@@ -69,21 +69,21 @@ final class DeskCLIRunner: Sendable {
         metaURL: URL?,
         files: [URL],
         timeout: TimeInterval = 15
-    ) async -> DeskInboxEvaluation {
+    ) async -> HaiyinInboxEvaluation {
         guard isAvailable else {
-            return DeskInboxEvaluation(
+            return HaiyinInboxEvaluation(
                 succeeded: false,
-                message: L10n.text("未找到海印命令行工具（desk-cli）。")
+                message: L10n.text("未找到海印命令行工具（haiyin）。")
             )
         }
         guard !files.isEmpty else {
-            return DeskInboxEvaluation(
+            return HaiyinInboxEvaluation(
                 succeeded: false,
                 message: L10n.text("没有可以交给海印的文件。")
             )
         }
         _ = await launchITerm()
-        let arguments = DeskCLIBridge.inboxArguments(
+        let arguments = HaiyinBridge.inboxArguments(
             chat: chat,
             metaPath: metaURL?.path,
             files: files
@@ -93,13 +93,13 @@ final class DeskCLIRunner: Sendable {
         return await Task.detached(priority: .userInitiated) {
             do {
                 let output = try executor(executable, arguments, timeout)
-                return DeskCLIBridge.evaluateInboxResult(
+                return HaiyinBridge.evaluateInboxResult(
                     exitCode: output.exitCode,
                     stdout: output.stdout,
                     stderr: output.stderr
                 )
             } catch {
-                return DeskInboxEvaluation(
+                return HaiyinInboxEvaluation(
                     succeeded: false,
                     message: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                 )
@@ -154,7 +154,7 @@ final class DeskCLIRunner: Sendable {
         var errorDescription: String? {
             switch self {
             case .timedOut(let seconds):
-                return L10n.format("调用海印（desk-cli）超时（%d 秒）。", Int(seconds))
+                return L10n.format("调用海印（haiyin）超时（%d 秒）。", Int(seconds))
             }
         }
     }

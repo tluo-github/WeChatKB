@@ -3,17 +3,17 @@ import Testing
 import WeChatBridgeCore
 @testable import WeChatBridgeApp
 
-struct DeskCLIRunnerTests {
+struct HaiyinRunnerTests {
     private let files = [
         URL(fileURLWithPath: "/tmp/交接/测试群/测试群.md"),
         URL(fileURLWithPath: "/tmp/交接/测试群/attachments/a.png"),
     ]
 
-    @Test("submitInbox：先拉 iTerm2，只调一次 desk-cli inbox，不再调 focus")
+    @Test("submitInbox：先拉 iTerm2，只调一次 haiyin inbox，不再调 focus")
     func submitInboxRunsOnceWithoutFocus() async {
         let calls = LockedArray<[String]>()
         let launched = LockedCounter()
-        let runner = DeskCLIRunner(
+        let runner = HaiyinRunner(
             executableURL: URL(fileURLWithPath: "/usr/bin/true"),
             fileExists: { _ in true },
             execute: { _, args, timeout in
@@ -52,7 +52,7 @@ struct DeskCLIRunnerTests {
     @Test("submitInbox：退出码 4（iTerm 拉不起来）也不重试，免得海印多收一份")
     func submitInboxDoesNotRetryOnITermFailure() async {
         let attempts = LockedCounter()
-        let runner = DeskCLIRunner(
+        let runner = HaiyinRunner(
             executableURL: URL(fileURLWithPath: "/usr/bin/true"),
             fileExists: { _ in true },
             execute: { _, _, _ in
@@ -76,8 +76,8 @@ struct DeskCLIRunnerTests {
     @Test("submitInbox：没装海印或没有文件时直接失败，不起子进程")
     func submitInboxFailsFastWithoutCLIOrFiles() async {
         let called = LockedCounter()
-        let missing = DeskCLIRunner(
-            executableURL: URL(fileURLWithPath: "/nonexistent/desk-cli"),
+        let missing = HaiyinRunner(
+            executableURL: URL(fileURLWithPath: "/nonexistent/haiyin"),
             fileExists: { _ in false },
             execute: { _, _, _ in
                 _ = called.increment()
@@ -88,7 +88,7 @@ struct DeskCLIRunnerTests {
         let noCLI = await missing.submitInbox(chat: "群", metaURL: nil, files: files)
         #expect(!noCLI.succeeded)
 
-        let present = DeskCLIRunner(
+        let present = HaiyinRunner(
             executableURL: URL(fileURLWithPath: "/usr/bin/true"),
             fileExists: { _ in true },
             execute: { _, _, _ in
@@ -102,14 +102,14 @@ struct DeskCLIRunnerTests {
         #expect(called.value == 0)
     }
 
-    @Test("真实子进程：假 desk-cli 收到的 argv 与拼装的一字不差，JSON 结果能解析")
-    func fakeDeskCLIReceivesExactArguments() async throws {
+    @Test("真实子进程：假 haiyin 收到的 argv 与拼装的一字不差，JSON 结果能解析")
+    func fakeHaiyinReceivesExactArguments() async throws {
         let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("wechatflow-fake-desk-cli-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("wechatflow-fake-haiyin-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let argvLog = dir.appendingPathComponent("argv.txt")
-        let script = dir.appendingPathComponent("desk-cli")
+        let script = dir.appendingPathComponent("haiyin")
         try """
         #!/bin/sh
         for a in "$@"; do printf '%s\\n' "$a"; done > '\(argvLog.path)'
@@ -121,7 +121,7 @@ struct DeskCLIRunnerTests {
             URL(fileURLWithPath: "/tmp/交接/群聊（测试）  O'Neil's/2026  摘要.md"),
             URL(fileURLWithPath: "/tmp/交接/群聊（测试）  O'Neil's/attachments/截图 $HOME `x`.png"),
         ]
-        let runner = DeskCLIRunner(executableURL: script, launchITerm: { true })
+        let runner = HaiyinRunner(executableURL: script, launchITerm: { true })
         let evaluation = await runner.submitInbox(
             chat: "产品群 O'Neil  （全角）",
             metaURL: dir.appendingPathComponent("meta.json"),
@@ -133,7 +133,7 @@ struct DeskCLIRunnerTests {
             .split(separator: "\n", omittingEmptySubsequences: false)
             .dropLast()
             .map(String.init)
-        #expect(received == DeskCLIBridge.inboxArguments(
+        #expect(received == HaiyinBridge.inboxArguments(
             chat: "产品群 O'Neil  （全角）",
             metaPath: dir.appendingPathComponent("meta.json").path,
             files: tricky
@@ -143,7 +143,7 @@ struct DeskCLIRunnerTests {
     @Test("真实子进程：超时会被杀掉并报中文原因")
     func runProcessTimesOut() throws {
         #expect(throws: (any Error).self) {
-            _ = try DeskCLIRunner.runProcess(
+            _ = try HaiyinRunner.runProcess(
                 executableURL: URL(fileURLWithPath: "/bin/sleep"),
                 arguments: ["5"],
                 timeout: 0.3

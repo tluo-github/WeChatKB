@@ -41,7 +41,7 @@ public struct HaiyinHandoff: Equatable, Sendable {
         let markdownURLs = delivered.markdownURLs.filter { $0.pathExtension.lowercased() == "md" }
         guard !markdownURLs.isEmpty else { throw KnowledgeDelivery.Failure.unreadableArchive }
 
-        let chat = DeskCLIBridge.chatName(groupName: exportName, markdownURLs: markdownURLs)
+        let chat = HaiyinBridge.chatName(groupName: exportName, markdownURLs: markdownURLs)
         let batch = delivered.batchInsights
         let meta = HaiyinInboxMeta(
             chat: chat,
@@ -58,7 +58,7 @@ public struct HaiyinHandoff: Equatable, Sendable {
         return HaiyinHandoff(
             chat: chat,
             markdownURLs: markdownURLs,
-            files: DeskCLIBridge.inboxFiles(
+            files: HaiyinBridge.inboxFiles(
                 markdownURLs: markdownURLs,
                 addedAttachments: delivered.addedAttachments
             ),

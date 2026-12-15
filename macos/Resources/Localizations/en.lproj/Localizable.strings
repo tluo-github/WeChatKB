@@ -587,14 +587,14 @@
 "已清空所有群聊记录。" = "All group records cleared.";
 "移除此记录" = "Remove Record";
 
-/* Haiyin desk-cli */
+/* 海印命令行工具 */
 "%@（内容已放到剪贴板，可手动按 ⌘V 粘贴）" = "%@ (copied to clipboard — press ⌘V to paste manually)";
 "内容已放到剪贴板，可手动按 ⌘V 粘贴。" = "Copied to clipboard. Press ⌘V to paste manually.";
 "发给 %@ 失败" = "Failed to send to %@";
-"未找到海印命令行工具（desk-cli）。" = "Haiyin CLI (desk-cli) was not found.";
-"调用海印（desk-cli）超时（%d 秒）。" = "Haiyin (desk-cli) timed out after %d seconds.";
+"未找到海印命令行工具（haiyin）。" = "Haiyin CLI (haiyin) was not found.";
+"调用海印（haiyin）超时（%d 秒）。" = "Haiyin (haiyin) timed out after %d seconds.";
 
-/* 到海印处理（desk-cli inbox） */
+/* 到海印处理（haiyin inbox） */
 "微信聊天-%@" = "WeChat Chat-%@";
 "海印" = "Haiyin";
 "到海印处理" = "Hand Off to Haiyin";
