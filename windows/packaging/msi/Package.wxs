@@ -19,23 +19,9 @@
                   DowngradeErrorMessage="已安装更新版本的微信流。" />
     <MediaTemplate EmbedCab="yes" />
 
-    <!-- 关闭正在托盘运行的旧实例并禁止无意义的重启提示（发生在 InstallValidate 文件占用检查之前）。 -->
+    <!-- 禁止无意义的 Restart Manager 弹窗；真正关闭旧进程在 Before="InstallValidate" 的 immediate 动作里完成。 -->
     <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
     <Property Id="REBOOT" Value="ReallySuppress" />
-    <util:CloseApplication Id="CloseWeChatBridgeMain"
-                           Target="WeChatBridge.Windows.exe"
-                           CloseMessage="yes"
-                           EndSessionMessage="yes"
-                           Timeout="2"
-                           RebootPrompt="no"
-                           TerminateProcess="0" />
-    <util:CloseApplication Id="CloseWeChatBridgeShareTarget"
-                           Target="WeChatBridge.ShareTarget.exe"
-                           CloseMessage="yes"
-                           EndSessionMessage="yes"
-                           Timeout="2"
-                           RebootPrompt="no"
-                           TerminateProcess="0" />
 
     <ui:WixUI Id="WixUI_InstallDir" />
     <WixVariable Id="WixUILicenseRtf" Value="$(var.PayloadDir)\LICENSE.rtf" />
@@ -44,8 +30,11 @@
     <Icon Id="AppIcon.ico" SourceFile="$(var.PayloadDir)\Assets\AppIcon.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
 
-    <!-- Command lines consumed by the deferred QuietExec CAs below. Each property
-         is named after its CA so WixQuietExec picks it up from CustomActionData. -->
+    <!-- Command lines consumed by the QuietExec CAs below.
+         Immediate WixQuietExec64 reads WixQuietExec64CmdLine (runs BEFORE InstallValidate
+         so no FilesInUse / reboot dialog ever appears); deferred CAs read CustomActionData. -->
+    <SetProperty Id="WixQuietExec64CmdLine" Sequence="execute" Before="KillRunningBeforeValidate"
+        Value="&quot;[System64Folder]taskkill.exe&quot; /F /T /IM WeChatBridge.Windows.exe /IM WeChatBridge.ShareTarget.exe" />
     <SetProperty Id="KillRunningInstances" Sequence="execute" Before="KillRunningInstances"
         Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Get-Process -Name 'WeChatBridge.ShareTarget','WeChatBridge.Windows' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue&quot;" />
     <SetProperty Id="RegisterShareTarget" Sequence="execute" Before="RegisterShareTarget"
@@ -90,15 +79,19 @@
 
   <Fragment>
     <?if $(sys.BUILDARCH) = arm64 ?>
-    <CustomAction Id="KillRunningInstances"    BinaryRef="Wix4UtilCA_A64" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="no"  Return="ignore" />
-    <CustomAction Id="RegisterShareTarget"     BinaryRef="Wix4UtilCA_A64" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="yes" Return="check"  />
-    <CustomAction Id="UnregisterShareTarget"   BinaryRef="Wix4UtilCA_A64" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="KillRunningBeforeValidate" BinaryRef="Wix4UtilCA_A64" DllEntry="WixQuietExec64" Execute="immediate" Return="ignore" />
+    <CustomAction Id="KillRunningInstances"      BinaryRef="Wix4UtilCA_A64" DllEntry="WixQuietExec64" Execute="deferred"  Impersonate="no"  Return="ignore" />
+    <CustomAction Id="RegisterShareTarget"       BinaryRef="Wix4UtilCA_A64" DllEntry="WixQuietExec64" Execute="deferred"  Impersonate="yes" Return="check"  />
+    <CustomAction Id="UnregisterShareTarget"     BinaryRef="Wix4UtilCA_A64" DllEntry="WixQuietExec64" Execute="deferred"  Impersonate="yes" Return="ignore" />
     <?else?>
-    <CustomAction Id="KillRunningInstances"    BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="no"  Return="ignore" />
-    <CustomAction Id="RegisterShareTarget"     BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="yes" Return="check"  />
-    <CustomAction Id="UnregisterShareTarget"   BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="KillRunningBeforeValidate" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="immediate" Return="ignore" />
+    <CustomAction Id="KillRunningInstances"      BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="deferred"  Impersonate="no"  Return="ignore" />
+    <CustomAction Id="RegisterShareTarget"       BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="deferred"  Impersonate="yes" Return="check"  />
+    <CustomAction Id="UnregisterShareTarget"     BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="deferred"  Impersonate="yes" Return="ignore" />
     <?endif?>
     <InstallExecuteSequence>
+      <!-- 在 InstallValidate 检测文件占用前先无黑框同步杀掉旧进程，彻底避免弹「文件正在使用 / 重启电脑」对话框。 -->
+      <Custom Action="KillRunningBeforeValidate" Before="InstallValidate" />
       <!-- keep the keeper mutex free and drop file locks before we touch files -->
       <Custom Action="KillRunningInstances" After="InstallInitialize" />
       <!-- 仅在真正卸载时反注册微信分享入口；升级时跳过，避免覆盖安装卸载旧包时误删刚注册的新入口。 -->
