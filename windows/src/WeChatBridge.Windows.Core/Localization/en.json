@@ -845,5 +845,9 @@
   "第 1 步：选择微信支付账单文件（.xlsx 或 .csv）": "Step 1: Select WeChat Pay Bill File (.xlsx or .csv)",
   "第 2 步：选择要补全红包金额的导出目录": "Step 2: Select Export Folder to Backfill",
   "微信支付账单 (*.xlsx;*.csv)|*.xlsx;*.csv|所有文件 (*.*)|*.*": "WeChat Pay Bill (*.xlsx;*.csv)|*.xlsx;*.csv|All Files (*.*)|*.*",
-  "选择要补全红包金额的 Markdown 文件夹": "Select Markdown Folder to Backfill"
+  "选择要补全红包金额的 Markdown 文件夹": "Select Markdown Folder to Backfill",
+  "导出根目录": "Export Folder",
+  "尚未选择（推荐选「文档」文件夹）": "Not selected yet (Documents folder recommended)",
+  "按聊天名归档为独立目录，含标准 Markdown 与 attachments（不保留原始 ZIP）。": "Archived in a folder per chat with standard Markdown and attachments (no raw ZIP kept).",
+  "已保存 {0} 篇笔记。": "Saved {0} note(s)."
 }

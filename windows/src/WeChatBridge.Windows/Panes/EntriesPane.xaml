@@ -109,11 +109,11 @@
                 </Border>
             </StackPanel>
 
-            <!-- Obsidian 沉淀 -->
+            <!-- 沉淀到文件夹（默认优先展示，与 macOS 保持一致） -->
             <StackPanel Margin="0,24,0,0">
-                <TextBlock Style="{StaticResource SectionLabel}" Text="{loc:Loc Key='Obsidian 沉淀'}" />
+                <TextBlock Style="{StaticResource SectionLabel}" Text="{loc:Loc Key='沉淀到文件夹'}" />
                 <Border Height="1" Background="{StaticResource StrokeColor}" Margin="0,8,0,10" />
-                <Border x:Name="ObsidianCard" Style="{StaticResource Card}">
+                <Border x:Name="FolderCard" Style="{StaticResource Card}">
                     <StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -123,20 +123,21 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock FontSize="13.5" Foreground="{StaticResource InkColor}"
-                                           Text="{loc:Loc Key='知识库文件夹'}" />
+                                           Text="{loc:Loc Key='导出根目录'}" />
                                 <TextBlock Margin="0,3,0,0" FontSize="12"
                                            TextTrimming="CharacterEllipsis"
                                            Foreground="{StaticResource InkSecondaryColor}"
-                                           Text="{Binding ObsidianVaultPath, TargetNullValue={loc:Loc Key=尚未选择}}" />
+                                           ToolTip="{Binding DeliveryEffectivePathPreview}"
+                                           Text="{Binding DeliveryEffectivePathPreview}" />
                             </StackPanel>
                             <Button Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0"
                                     Style="{StaticResource SettingsButton}" Padding="10,3"
                                     FontSize="11.5"
-                                    Visibility="{Binding ObsidianVaultPath, Converter={StaticResource StringToVisibility}}"
-                                    Click="RevealVault_Click"><Button.Content><loc:Loc Key="在文件夹中显示"/></Button.Content></Button>
+                                    Visibility="{Binding DeliveryFolderPath, Converter={StaticResource StringToVisibility}}"
+                                    Click="RevealDeliveryFolder_Click"><Button.Content><loc:Loc Key="在文件夹中显示"/></Button.Content></Button>
                             <Button Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0"
                                     Style="{StaticResource SettingsButton}" Padding="10,3"
-                                    FontSize="11.5" Click="ChooseVault_Click"><Button.Content><loc:Loc Key="选择文件夹…"/></Button.Content></Button>
+                                    FontSize="11.5" Click="ChooseDeliveryFolder_Click"><Button.Content><loc:Loc Key="选择文件夹…"/></Button.Content></Button>
                         </Grid>
                         <Border Height="1" Margin="0,14"
                                 Background="{StaticResource StrokeColor}" />
@@ -148,42 +149,23 @@
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock FontSize="13.5" Foreground="{StaticResource InkColor}"
                                            Text="{loc:Loc Key='子文件夹'}" />
-                                <TextBlock Margin="0,3,0,0" FontSize="12"
+                                <TextBlock Margin="0,3,0,0" FontSize="12" TextWrapping="Wrap"
                                            Foreground="{StaticResource InkSecondaryColor}"
-                                           Text="{loc:Loc Key='聊天 Markdown 与原始 ZIP 会写入这个目录。'}" />
+                                           Text="{loc:Loc Key='按聊天名归档为独立目录，含标准 Markdown 与 attachments（不保留原始 ZIP）。'}" />
                             </StackPanel>
-                            <TextBox Grid.Column="1" VerticalAlignment="Center" Width="200"
+                            <TextBox Grid.Column="1" VerticalAlignment="Center" Width="220"
                                      Style="{StaticResource MacField}" Margin="12,0,0,0"
-                                     Text="{Binding ObsidianSubfolder, UpdateSourceTrigger=LostFocus}" />
+                                     Text="{Binding DeliverySubfolder, UpdateSourceTrigger=PropertyChanged}" />
                         </Grid>
                     </StackPanel>
                 </Border>
-            <CheckBox Content="{loc:Loc Key='保存后自动打开 Obsidian 笔记'}" Margin="0,12,0,0"
-                                  Foreground="{StaticResource InkColor}"
-                                  IsChecked="{Binding OpenObsidianAfterDelivery}"/>
-                        </StackPanel>
+            </StackPanel>
 
-            <!-- 「发送到自定义」的应用 — the ForwardTargetList port. -->
+            <!-- 微信账单补全红包金额 -->
             <StackPanel Margin="0,24,0,0">
-                <TextBlock Style="{StaticResource SectionLabel}" Text="{loc:Loc Key='沉淀到文件夹'}" />
-                <Border Height="1" Background="{StaticResource StrokeColor}" Margin="0,8,0,10" />
-                <Border x:Name="FolderCard" Style="{StaticResource Card}" Margin="0,0,0,24">
-                    <StackPanel>
-                        <TextBlock Text="{loc:Loc Key='沉淀到文件夹'}" FontSize="16" FontWeight="SemiBold"/>
-                        <TextBlock Text="{loc:Loc Key='生成聊天 Markdown，保存原始 ZIP 和媒体附件；无需安装 Obsidian。'}" TextWrapping="Wrap" Margin="0,6,0,10"/>
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Style="{StaticResource SettingsButton}" Content="{loc:Loc Key='选择文件夹…'}" Click="ChooseDeliveryFolder_Click"/>
-                            <TextBlock Text="{Binding DeliveryFolderPath, TargetNullValue={loc:Loc Key=尚未选择}}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                        </DockPanel>
-                        <TextBlock Text="{loc:Loc Key='子文件夹（支持多级路径）'}" Margin="0,10,0,4"/>
-                        <TextBox Style="{StaticResource MacField}" Text="{Binding DeliverySubfolder, UpdateSourceTrigger=LostFocus}"/>
-                    </StackPanel>
-                </Border>
-
-                <!-- 微信账单补全红包金额 -->
                 <TextBlock Style="{StaticResource SectionLabel}" Text="{loc:Loc Key='微信账单补全红包金额'}" />
                 <Border Height="1" Background="{StaticResource StrokeColor}" Margin="0,8,0,10" />
-                <Border x:Name="RedPacketBillCard" Style="{StaticResource Card}" Margin="0,0,0,24">
+                <Border x:Name="RedPacketBillCard" Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock FontSize="12" Foreground="{StaticResource InkSecondaryColor}" TextWrapping="Wrap"
                                    Text="{loc:Loc Key='微信合并转发不含红包金额。导入手机微信导出的账单文件（.xlsx / .csv），自动把已有和后续导出 Markdown 中的 [微信红包] 补全具体金额；仅保留红包条目，纯本地离线处理。'}" />
@@ -211,7 +193,65 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
+            </StackPanel>
 
+            <!-- Obsidian 沉淀 -->
+            <StackPanel Margin="0,24,0,0">
+                <TextBlock Style="{StaticResource SectionLabel}" Text="{loc:Loc Key='Obsidian 沉淀'}" />
+                <Border Height="1" Background="{StaticResource StrokeColor}" Margin="0,8,0,10" />
+                <Border x:Name="ObsidianCard" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock FontSize="13.5" Foreground="{StaticResource InkColor}"
+                                           Text="{loc:Loc Key='知识库文件夹'}" />
+                                <TextBlock Margin="0,3,0,0" FontSize="12"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{StaticResource InkSecondaryColor}"
+                                           ToolTip="{Binding ObsidianEffectivePathPreview}"
+                                           Text="{Binding ObsidianEffectivePathPreview}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0"
+                                    Style="{StaticResource SettingsButton}" Padding="10,3"
+                                    FontSize="11.5"
+                                    Visibility="{Binding ObsidianVaultPath, Converter={StaticResource StringToVisibility}}"
+                                    Click="RevealVault_Click"><Button.Content><loc:Loc Key="在文件夹中显示"/></Button.Content></Button>
+                            <Button Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0"
+                                    Style="{StaticResource SettingsButton}" Padding="10,3"
+                                    FontSize="11.5" Click="ChooseVault_Click"><Button.Content><loc:Loc Key="选择文件夹…"/></Button.Content></Button>
+                        </Grid>
+                        <Border Height="1" Margin="0,14"
+                                Background="{StaticResource StrokeColor}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock FontSize="13.5" Foreground="{StaticResource InkColor}"
+                                           Text="{loc:Loc Key='子文件夹'}" />
+                                <TextBlock Margin="0,3,0,0" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{StaticResource InkSecondaryColor}"
+                                           Text="{loc:Loc Key='按聊天名归档为独立目录，含标准 Markdown 与 attachments（不保留原始 ZIP）。'}" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" VerticalAlignment="Center" Width="220"
+                                     Style="{StaticResource MacField}" Margin="12,0,0,0"
+                                     Text="{Binding ObsidianSubfolder, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <CheckBox Content="{loc:Loc Key='保存后自动打开 Obsidian 笔记'}" Margin="0,12,0,0"
+                          Foreground="{StaticResource InkColor}"
+                          IsChecked="{Binding OpenObsidianAfterDelivery}"/>
+            </StackPanel>
+
+            <!-- 「发送到自定义」的应用 — the ForwardTargetList port. -->
+            <StackPanel Margin="0,24,0,0">
                 <TextBlock Style="{StaticResource SectionLabel}" Text="{loc:Loc Key='「发送到自定义」的应用'}" />
                 <Border Height="1" Background="{StaticResource StrokeColor}" Margin="0,8,0,10" />
                 <Border x:Name="CustomCard" Style="{StaticResource Card}">

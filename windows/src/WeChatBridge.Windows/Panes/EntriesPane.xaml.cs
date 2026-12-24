@@ -74,9 +74,39 @@ public partial class EntriesPane : UserControl
 
     private void ChooseDeliveryFolder_Click(object sender, RoutedEventArgs e)
     {
+        if (Model is not { } model)
+            return;
         var dialog = new OpenFolderDialog { Title = L10n.Text("选择沉淀文件夹"), Multiselect = false };
-        if (dialog.ShowDialog(Window.GetWindow(this)) == true && Model is { } model)
+        if (model.DeliveryFolderPath is { Length: > 0 } current && Directory.Exists(current))
+            dialog.InitialDirectory = current;
+        else
+        {
+            var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            if (!string.IsNullOrEmpty(docs) && Directory.Exists(docs))
+                dialog.InitialDirectory = docs;
+        }
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true)
             model.DeliveryFolderPath = dialog.FolderName;
+    }
+
+    private void RevealDeliveryFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (Model?.DeliveryFolderPath is not { Length: > 0 } basePath || !Directory.Exists(basePath))
+            return;
+        var effective = KnowledgeDelivery.RootDirectory(basePath, Model.DeliverySubfolder);
+        var path = Directory.Exists(effective) ? effective : basePath;
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\"{path}\"",
+                UseShellExecute = true,
+            });
+        }
+        catch
+        {
+        }
     }
 
     private void ImportWeChatPayBill_Click(object sender, RoutedEventArgs e)

@@ -3,10 +3,14 @@ using System.Text;
 namespace WeChatBridge.Windows.Core;
 
 /// <summary>
-/// Writes a WeChat archive into an Obsidian vault as Markdown plus a durable
-/// copy of the original ZIP. Ported from <c>KnowledgeDelivery.swift</c>.
-/// Keeping the archive makes a parsing change or a future converter able to
-/// rebuild the note without asking WeChat again.
+/// Writes a WeChat archive into a local Markdown knowledge base, archived in a
+/// dedicated folder per chat — matching macOS <c>KnowledgeDelivery.swift</c>:
+///
+/// <code>
+/// &lt;vaultPath&gt;/&lt;subfolder&gt;/&lt;chatName&gt;/
+/// ├── &lt;chatName&gt;.md
+/// └── attachments/     # unpacked images, videos, PDFs, documents (no raw ZIP)
+/// </code>
 /// </summary>
 public static class KnowledgeDelivery
 {
@@ -32,10 +36,18 @@ public static class KnowledgeDelivery
     }
 
     /// <summary>
+    /// 计算实际聊天根目录（<c>&lt;folderPath&gt;/&lt;subfolder&gt;</c>）。
+    /// </summary>
+    public static string RootDirectory(string folderPath, string subfolder)
+    {
+        var sub = DisplayName.SubfolderPath(subfolder);
+        return sub.Length == 0 ? folderPath : Path.Combine(folderPath, sub);
+    }
+
+    /// <summary>
     /// Delivers using the vault configured in
-    /// <c>%LOCALAPPDATA%\WeChatBridge\Config\obsidian.json</c> (or
-    /// <paramref name="configDirectory"/> in tests). No vaultPath means the
-    /// user never picked a vault — <see cref="FailureKind.NotConfigured"/>.
+    /// <c>%LOCALAPPDATA%\WeChatKB\Config\obsidian.json</c> (or
+    /// <paramref name="configDirectory"/> in tests).
     /// </summary>
     public static List<string> Deliver(
         IReadOnlyList<string> paths,
@@ -64,82 +76,112 @@ public static class KnowledgeDelivery
         FolderDelivery.ValidateFolder(vaultPath);
 
         var billData = new WeChatRedPacketStore(configDirectory).Load();
-        var folderName = DisplayName.SubfolderPath(subfolder);
-        if (folderName.Length == 0) folderName = "微信流";
-        var root = Path.Combine(vaultPath, folderName);
-        var attachments = Path.Combine(root, "附件");
+        var root = RootDirectory(vaultPath, subfolder);
         Directory.CreateDirectory(root);
-        Directory.CreateDirectory(attachments);
 
         var written = new List<string>();
+        var writtenSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var path in paths)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var data = File.ReadAllBytes(path);
-            WeChatNativeArchive.Transcript? transcript;
-            try
+            var isZip = string.Equals(Path.GetExtension(path), ".zip", StringComparison.OrdinalIgnoreCase);
+
+            WeChatNativeArchive.Transcript? transcript = null;
+            if (isZip)
             {
-                transcript = WeChatNativeArchive.GetTranscript(data, cancellationToken);
+                try
+                {
+                    transcript = WeChatNativeArchive.GetTranscript(data, cancellationToken);
+                }
+                catch
+                {
+                    transcript = null;
+                }
             }
-            catch
-            {
-                // macOS `try?`: an unreadable transcript never blocks delivery —
-                // the note still gets written and points at the intact archive.
-                transcript = null;
-            }
-            var archive = FolderDelivery.Save([path], attachments, cancellationToken).FirstOrDefault()
-                ?? throw new FailureException(FailureKind.UnreadableArchive);
-            var media = ExtractMedia(data, transcript, attachments);
 
             var title = ObsidianNote.Title(
                 chatName,
                 transcript,
                 archiveName: Path.GetFileName(path));
+            var safeTitle = DisplayName.Sanitize(title);
+            var chatDir = Path.Combine(root, safeTitle);
+            var attachmentsDir = Path.Combine(chatDir, ObsidianNote.AttachmentsDirectoryName);
+            Directory.CreateDirectory(chatDir);
+            Directory.CreateDirectory(attachmentsDir);
+
+            var preferred = Path.Combine(chatDir, safeTitle + ".md");
+
+            if (isZip && transcript is not null && File.Exists(preferred))
+            {
+                var existing = File.ReadAllText(preferred);
+                var fresh = ObsidianNote.FreshRecords(existing, transcript);
+                if (fresh is not null)
+                {
+                    if (fresh.Count == 0)
+                    {
+                        // 全部消息已在笔记中：不重复写文件、不重复拷附件；若已导入账单则顺手补全已有红包金额。
+                        if (billData.Entries.Count > 0)
+                        {
+                            var backfilled = RedPacketBackfill.ApplyToMarkdown(existing, billData, chatName);
+                            if (backfilled.MatchedCount > 0)
+                                WriteAtomic(preferred, backfilled.Markdown);
+                        }
+                        if (writtenSet.Add(preferred)) written.Add(preferred);
+                        continue;
+                    }
+
+                    var media = ExtractMedia(data, transcript, attachmentsDir, fresh, cancellationToken);
+                    var merge = ObsidianNote.TryMerge(
+                        existing, transcript, media,
+                        archiveName: null, chatName, sceneName,
+                        DateTimeOffset.Now, out var mergedMarkdown);
+                    if (merge == ObsidianNote.MergeOutcome.Merged)
+                    {
+                        var output = billData.Entries.Count > 0
+                            ? RedPacketBackfill.ApplyToMarkdown(mergedMarkdown!, billData, chatName).Markdown
+                            : mergedMarkdown!;
+                        WriteAtomic(preferred, output);
+                        if (writtenSet.Add(preferred)) written.Add(preferred);
+                        continue;
+                    }
+                }
+            }
+
+            string savedStandaloneName;
+            Dictionary<string, string> extractedMedia;
+            if (isZip)
+            {
+                // 与 macOS 一致：不再保留原始 ZIP，仅解包其中的图片、视频和文档到 attachments/。
+                savedStandaloneName = string.Empty;
+                extractedMedia = ExtractMedia(data, transcript, attachmentsDir, freshRecords: null, cancellationToken);
+            }
+            else
+            {
+                var saved = FolderDelivery.Save([path], attachmentsDir, cancellationToken).FirstOrDefault()
+                    ?? throw new FailureException(FailureKind.UnreadableArchive);
+                savedStandaloneName = Path.GetFileName(saved);
+                extractedMedia = new Dictionary<string, string>(StringComparer.Ordinal);
+            }
+
             var markdown = ObsidianNote.Render(
                 title,
                 chatName,
                 sceneName,
                 createdAt: DateTimeOffset.Now,
                 transcript,
-                archiveName: Path.GetFileName(archive),
-                attachments: media);
+                archiveName: savedStandaloneName,
+                attachments: extractedMedia,
+                archiveIsStandaloneFile: !isZip);
             if (billData.Entries.Count > 0)
                 markdown = RedPacketBackfill.ApplyToMarkdown(markdown, billData, chatName).Markdown;
-            // One note per conversation: re-forwarding a chat re-exports the
-            // same messages, so a same-named note merges rather than spawning
-            // 「… 2.md」 copies of them.
-            var noteName = DisplayName.Sanitize(title) + ".md";
-            var preferred = Path.Combine(root, noteName);
-            if (transcript is not null && File.Exists(preferred))
-            {
-                var existing = File.ReadAllText(preferred);
-                var merge = ObsidianNote.TryMerge(
-                    existing, transcript, media,
-                    Path.GetFileName(archive), chatName, sceneName,
-                    DateTimeOffset.Now, out var mergedMarkdown);
-                if (merge == ObsidianNote.MergeOutcome.Merged)
-                {
-                    var output = billData.Entries.Count > 0
-                        ? RedPacketBackfill.ApplyToMarkdown(mergedMarkdown!, billData, chatName).Markdown
-                        : mergedMarkdown!;
-                    WriteAtomic(preferred, output);
-                }
-                else if (merge == ObsidianNote.MergeOutcome.NothingNew && billData.Entries.Count > 0)
-                {
-                    var backfilled = RedPacketBackfill.ApplyToMarkdown(existing, billData, chatName);
-                    if (backfilled.MatchedCount > 0)
-                        WriteAtomic(preferred, backfilled.Markdown);
-                }
-                if (merge != ObsidianNote.MergeOutcome.NotApplicable)
-                {
-                    written.Add(preferred);
-                    continue;
-                }
-            }
-            var note = UniquePath(root, noteName);
+
+            var note = UniquePath(chatDir, safeTitle + ".md");
             WriteAtomic(note, markdown);
-            written.Add(note);
+            if (writtenSet.Add(note)) written.Add(note);
         }
+
         return written;
     }
 
@@ -152,14 +194,15 @@ public static class KnowledgeDelivery
     }
 
     /// <summary>
-    /// Media extracted next to the archive copy, so the note can embed
-    /// referenced attachments. Any failure simply yields no media — the ZIP is
-    /// already preserved whole.
+    /// Media extracted into the chat's <c>attachments/</c> folder. When merging
+    /// incrementally, only attachments referenced by the new records are copied.
     /// </summary>
     private static Dictionary<string, string> ExtractMedia(
         byte[] data,
         WeChatNativeArchive.Transcript? transcript,
-        string attachments)
+        string attachmentsDir,
+        IReadOnlyList<WeChatTranscriptRecord>? freshRecords,
+        CancellationToken cancellationToken)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         if (transcript is null)
@@ -170,11 +213,24 @@ public static class KnowledgeDelivery
         try
         {
             Directory.CreateDirectory(staging);
-            var sources = WeChatNativeArchive.Extract(data, staging)
-                .Where(name => name != transcript.Path)
+            var sources = WeChatNativeArchive.Extract(data, staging, cancellationToken)
+                .Where(name => !string.Equals(name, transcript.Path, StringComparison.Ordinal))
                 .Select(name => Path.Combine(staging, name.Replace('/', Path.DirectorySeparatorChar)))
+                .Where(path => !Directory.Exists(path) && File.Exists(path))
                 .ToList();
-            var saved = FolderDelivery.Save(sources, attachments);
+
+            if (freshRecords is not null)
+            {
+                var combinedText = string.Join('\n', freshRecords.Select(r => r.Text));
+                sources = sources
+                    .Where(path => combinedText.Contains(Path.GetFileName(path), StringComparison.Ordinal))
+                    .ToList();
+            }
+
+            if (sources.Count == 0)
+                return result;
+
+            var saved = FolderDelivery.Save(sources, attachmentsDir, cancellationToken);
             for (var index = 0; index < sources.Count && index < saved.Count; index++)
                 result[Path.GetFileName(sources[index])] = Path.GetFileName(saved[index]);
             return result;

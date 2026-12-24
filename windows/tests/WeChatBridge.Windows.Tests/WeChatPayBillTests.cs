@@ -259,6 +259,8 @@ public sealed class WeChatPayBillTests
                 [zipPath], vaultDir, "微信流", chatName: "西瓜虫", sceneName: null, configDirectory: configDir);
 
             Assert.Single(written);
+            Assert.Equal(Path.Combine(vaultDir, "微信流", "西瓜虫", "西瓜虫.md"), written[0]);
+            Assert.Empty(Directory.GetFiles(vaultDir, "*.zip", SearchOption.AllDirectories));
             var content = File.ReadAllText(written[0]);
             Assert.Contains("[微信红包] 测试红包（红包实际金额：¥1.00）", content);
         }

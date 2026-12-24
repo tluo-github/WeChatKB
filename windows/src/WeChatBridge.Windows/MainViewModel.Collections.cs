@@ -51,13 +51,30 @@ public sealed partial class MainViewModel
     public string? DeliveryFolderPath
     {
         get => _settings.DeliveryFolderPath;
-        set { _settings.DeliveryFolderPath = value; SaveSettings(); OnPropertyChanged(); RebuildEntries(); }
+        set
+        {
+            _settings.DeliveryFolderPath = value;
+            SaveSettings();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DeliveryEffectivePathPreview));
+            RebuildEntries();
+        }
     }
     public string DeliverySubfolder
     {
         get => _settings.DeliverySubfolder;
-        set { _settings.DeliverySubfolder = value; SaveSettings(); OnPropertyChanged(); }
+        set
+        {
+            _settings.DeliverySubfolder = value;
+            SaveSettings();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DeliveryEffectivePathPreview));
+        }
     }
+    public string DeliveryEffectivePathPreview =>
+        string.IsNullOrWhiteSpace(_settings.DeliveryFolderPath)
+            ? L10n.Text("尚未选择（推荐选「文档」文件夹）")
+            : KnowledgeDelivery.RootDirectory(_settings.DeliveryFolderPath, _settings.DeliverySubfolder);
     public int LanguageIndex
     {
         get => _settings.Language switch { "zh-Hans" => 1, "en" => 2, _ => 0 };
@@ -197,7 +214,7 @@ public sealed partial class MainViewModel
                         notes.AddRange(await Task.Run(() => KnowledgeDelivery.Deliver(batch.Items.Select(i => i.FullPath).ToList(), root,
                             _settings.ObsidianSubfolder, batch.ChatName, null, configDirectory: _configDirectory)));
                     succeeded = true;
-                    detail = L10n.Format($"已保存 {notes.Distinct().Count()} 篇笔记，原始 ZIP 已保留。");
+                    detail = L10n.Format($"已保存 {notes.Distinct().Count()} 篇笔记。");
                     if (action == ShareAction.Obsidian && _settings.OpenObsidianAfterDelivery) OpenInObsidian(root, notes);
                     DeliveryNotificationRequested?.Invoke(detail, action == ShareAction.Obsidian ? L10n.Text("打开笔记") : L10n.Text("查看文件"),
                         () => { if (action == ShareAction.Obsidian) OpenInObsidian(root, notes); else RevealFile(notes[0]); });

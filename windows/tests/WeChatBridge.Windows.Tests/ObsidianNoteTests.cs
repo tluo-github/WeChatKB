@@ -17,11 +17,11 @@ public sealed class ObsidianNoteTests
             WeChatTranscriptRecord.Parse(body, Utc));
 
         Assert.Equal(
-            "项目群 (8)的聊天",
+            "项目群 (8)",
             ObsidianNote.Title("项目群 (8)", transcript, "Zip归档.zip"));
 
         var note = ObsidianNote.Render(
-            "项目群 (8)的聊天",
+            "项目群 (8)",
             "项目群 (8)",
             "项目周会",
             DateTimeOffset.UnixEpoch,
@@ -29,11 +29,12 @@ public sealed class ObsidianNoteTests
             "项目群.zip",
             timeZone: Utc);
 
-        Assert.Contains("title: \"项目群 (8)的聊天\"", note);
+        Assert.Contains("title: \"项目群 (8)\"", note);
         Assert.Contains("chat: \"项目群 (8)\"", note);
         Assert.Contains("scene: \"项目周会\"", note);
-        Assert.Contains("archive: \"附件/项目群.zip\"", note);
-        Assert.Contains("[[附件/项目群.zip]]", note);
+        Assert.DoesNotContain("archive:", note);
+        Assert.DoesNotContain(".zip", note);
+        Assert.Contains("> 来源：微信", note);
         Assert.Contains("**甲**", note);
         Assert.Contains("第一条", note);
     }
@@ -60,7 +61,7 @@ public sealed class ObsidianNoteTests
             },
             timeZone: Utc);
 
-        Assert.Contains("[图片] 微信图片_202609202355_1.jpg\n\n![[附件/微信图片_202609202355_1.jpg]]", note);
+        Assert.Contains("[图片] 微信图片_202609202355_1.jpg\n\n![微信图片_202609202355_1.jpg](attachments/微信图片_202609202355_1.jpg)", note);
     }
 
     [Fact]
@@ -86,8 +87,8 @@ public sealed class ObsidianNoteTests
             },
             timeZone: Utc);
 
-        Assert.Contains("![[附件/微信图片_202609202355_11.jpg]]", note);
-        Assert.DoesNotContain("![[附件/微信图片_202609202355_1.jpg]]", note);
+        Assert.Contains("![微信图片_202609202355_11.jpg](attachments/微信图片_202609202355_11.jpg)", note);
+        Assert.DoesNotContain("![微信图片_202609202355_1.jpg](attachments/微信图片_202609202355_1.jpg)", note);
     }
 
     [Fact]
@@ -100,7 +101,7 @@ public sealed class ObsidianNoteTests
             WeChatTranscriptRecord.Parse(body, Utc));
 
         Assert.Equal(
-            "AI先行者联盟的聊天",
+            "AI先行者联盟",
             ObsidianNote.Title("AI先行者联盟", transcript, "微信聊天记录.zip"));
     }
 
@@ -145,7 +146,8 @@ public sealed class ObsidianNoteTests
         Assert.NotNull(merged);
         Assert.Contains("messages: 3", merged);
         Assert.Contains("exported: 2026-09-21 00:00", merged);
-        Assert.Contains("> 追加归档：[[附件/b.zip]]", merged);
+        Assert.Contains("> 追加记录（2026-09-21 00:00）", merged);
+        Assert.DoesNotContain("b.zip", merged);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(merged!, "第二条"));
         Assert.Contains("第三条", merged);
     }

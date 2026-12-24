@@ -323,18 +323,20 @@ public sealed class CollectionTests
         var source = CreateZip(fixture, "one.zip", "·甲\n2026年9月20日 09:10\n第一条\n");
         var destination = Path.Combine(fixture.Root, "notes");
         Directory.CreateDirectory(destination);
+        var expectedDir = Path.Combine(destination, "项目", "周报", "甲群");
         var notes = KnowledgeDelivery.Deliver([source], destination, "项目/周报", "甲群", null);
-        Assert.StartsWith(Path.Combine(destination, "项目", "周报"), notes.Single());
+        Assert.Equal(Path.Combine(expectedDir, "甲群.md"), notes.Single());
         var repeated = KnowledgeDelivery.Deliver([source], destination, "项目/周报", "甲群", null);
         Assert.Equal(notes, repeated);
-        Assert.Single(Directory.GetFiles(Path.Combine(destination, "项目", "周报"), "*.md"));
-        Assert.NotEmpty(Directory.GetFiles(Path.Combine(destination, "项目", "周报", "附件"), "*.zip"));
+        Assert.Single(Directory.GetFiles(expectedDir, "*.md"));
+        Assert.Empty(Directory.GetFiles(destination, "*.zip", SearchOption.AllDirectories));
     }
 
     [Fact]
     public void AllMacOSShareActionsRoundTripIncludingNewDestinations()
     {
         Assert.Equal(12, ShareActions.All.Count);
+        Assert.Equal(ShareAction.Folder, ShareActions.All[0]);
         foreach (var action in ShareActions.All)
             Assert.Equal(action, JsonSerializer.Deserialize<ShareAction>(JsonSerializer.Serialize(action, BatchManifest.JsonOptions), BatchManifest.JsonOptions));
         Assert.Equal(AgentId.DeepSeekHarness, AgentIds.Matching(ShareAction.DeepSeekHarness));

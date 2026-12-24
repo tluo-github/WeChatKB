@@ -336,6 +336,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             _settings.ObsidianVaultPath = value;
             SaveSettings();
             OnPropertyChanged(nameof(ObsidianVaultPath));
+            OnPropertyChanged(nameof(ObsidianEffectivePathPreview));
             RebuildEntries();
         }
     }
@@ -350,8 +351,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             _settings.ObsidianSubfolder = value;
             SaveSettings();
             OnPropertyChanged(nameof(ObsidianSubfolder));
+            OnPropertyChanged(nameof(ObsidianEffectivePathPreview));
         }
     }
+
+    public string ObsidianEffectivePathPreview =>
+        string.IsNullOrWhiteSpace(_settings.ObsidianVaultPath)
+            ? L10n.Text("尚未选择")
+            : KnowledgeDelivery.RootDirectory(_settings.ObsidianVaultPath, _settings.ObsidianSubfolder);
 
     public string Query
     {
@@ -924,8 +931,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         var builtIns = new[]
         {
-            ShareAction.Codex, ShareAction.Claude, ShareAction.Doubao, ShareAction.Qwen,
-            ShareAction.WorkBuddy, ShareAction.WeSight, ShareAction.DeepSeekHarness, ShareAction.Obsidian, ShareAction.Folder,
+            ShareAction.Folder, ShareAction.Codex, ShareAction.Claude, ShareAction.Doubao, ShareAction.Qwen,
+            ShareAction.WorkBuddy, ShareAction.WeSight, ShareAction.DeepSeekHarness, ShareAction.Obsidian,
         }.Select(a => new ForwardDestination { Action = a });
         return builtIns
             .Concat(TargetRows.Select(t => new ForwardDestination { Action = ShareAction.Custom, Target = t.Target }))

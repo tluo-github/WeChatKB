@@ -151,9 +151,22 @@ public static class ShareActions
         _ => throw new ArgumentOutOfRangeException(nameof(action)),
     };
 
-    /// <summary>Every destination the 入口 pane offers — Hub excluded on purpose: it is the share-sheet façade, not something the user enables.</summary>
+    /// <summary>Every destination the 入口 pane offers — Folder first (matching macOS), Hub excluded.</summary>
     public static IReadOnlyList<ShareAction> All { get; } =
-        Enum.GetValues<ShareAction>().Where(a => a != ShareAction.Hub).ToArray();
+    [
+        ShareAction.Folder,
+        ShareAction.Collect,
+        ShareAction.Codex,
+        ShareAction.Claude,
+        ShareAction.Doubao,
+        ShareAction.Qwen,
+        ShareAction.WorkBuddy,
+        ShareAction.WeSight,
+        ShareAction.DeepSeekHarness,
+        ShareAction.Obsidian,
+        ShareAction.Clipboard,
+        ShareAction.Custom,
+    ];
 }
 
 public sealed class ShareActionConverter : JsonConverter<ShareAction>
