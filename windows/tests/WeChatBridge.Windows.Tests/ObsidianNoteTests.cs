@@ -87,8 +87,10 @@ public sealed class ObsidianNoteTests
             },
             timeZone: Utc);
 
-        Assert.Contains("![微信图片_202609202355_11.jpg](attachments/微信图片_202609202355_11.jpg)", note);
-        Assert.DoesNotContain("![微信图片_202609202355_1.jpg](attachments/微信图片_202609202355_1.jpg)", note);
+        var beforeOther = note.Split("## 其他附件", StringSplitOptions.None)[0];
+        Assert.Contains("![微信图片_202609202355_11.jpg](attachments/微信图片_202609202355_11.jpg)", beforeOther);
+        Assert.DoesNotContain("![微信图片_202609202355_1.jpg](attachments/微信图片_202609202355_1.jpg)", beforeOther);
+        Assert.Contains("## 其他附件\n\n![微信图片_202609202355_1.jpg](attachments/微信图片_202609202355_1.jpg)", note);
     }
 
     [Fact]
