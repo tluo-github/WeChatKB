@@ -648,7 +648,11 @@ public static class RedPacketBackfill
         RegexOptions.Multiline | RegexOptions.Compiled);
 
     private static readonly Regex BackfillSuffixPattern = new(
-        @"（¥\d+(?:\.\d{2})?(?:，[^）]+)?）$",
+        @"（(?:红包实际金额[：:])?¥\d+(?:\.\d{2})?(?:，[^）]+)?）$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex CanonicalFilledPattern = new(
+        @"（红包实际金额[：:]¥\d+(?:\.\d{2})?(?:，[^）]+)?）$",
         RegexOptions.Compiled);
 
     private static readonly Regex ChatFrontMatterPattern = new(
@@ -702,8 +706,8 @@ public static class RedPacketBackfill
     /// <summary>格式化追加在 `[微信红包]` 行末尾的金额标注。</summary>
     public static string FormatAnnotation(WeChatRedPacketEntry entry) =>
         entry.IsRefunded
-            ? $"（{entry.FormattedAmount}，{entry.Status}）"
-            : $"（{entry.FormattedAmount}）";
+            ? $"（红包实际金额：{entry.FormattedAmount}，{entry.Status}）"
+            : $"（红包实际金额：{entry.FormattedAmount}）";
 
     /// <summary>对单篇 Markdown 文本做红包金额回填（供导出时即时补全与单元测试）。</summary>
     public static (string Markdown, int MatchedCount, int AlreadyFilledCount, int UnmatchedCount) ApplyToMarkdown(
@@ -914,7 +918,7 @@ public static class RedPacketBackfill
                 var trimmedEnd = line.TrimEnd();
                 if (trimmedEnd.StartsWith(RedPacketPrefix, StringComparison.Ordinal))
                 {
-                    if (BackfillSuffixPattern.IsMatch(trimmedEnd))
+                    if (CanonicalFilledPattern.IsMatch(trimmedEnd))
                     {
                         alreadyFilled++;
                     }
@@ -924,7 +928,7 @@ public static class RedPacketBackfill
                             FileIndex: fileIndex,
                             LineStart: cursor,
                             LineLength: line.Length,
-                            OriginalLine: trimmedEnd,
+                            OriginalLine: StripBackfillSuffix(trimmedEnd),
                             Sender: sender,
                             MessageMinuteStart: msgMinute,
                             ChatName: chatName,

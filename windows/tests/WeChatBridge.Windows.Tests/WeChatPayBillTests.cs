@@ -134,9 +134,9 @@ public sealed class WeChatPayBillTests
         Assert.Equal(2, matched);
         Assert.Equal(0, alreadyFilled);
         Assert.Equal(0, unmatched);
-        Assert.Contains("[微信红包] 测试红包（¥1.00）", firstPass);
+        Assert.Contains("[微信红包] 测试红包（红包实际金额：¥1.00）", firstPass);
         // 收到红包支持在对方发出后延迟 16 分钟才拆包
-        Assert.Contains("[微信红包] 回礼（¥8.88）", firstPass);
+        Assert.Contains("[微信红包] 回礼（红包实际金额：¥8.88）", firstPass);
 
         // 幂等性：再次执行不会重复追加金额后缀
         var (secondPass, matched2, already2, unmatched2) = RedPacketBackfill.ApplyToMarkdown(
@@ -205,7 +205,7 @@ public sealed class WeChatPayBillTests
             Assert.Equal(1, summary.ScannedFiles);
             Assert.Equal(1, summary.UpdatedFiles);
             Assert.Equal(1, summary.MatchedMessages);
-            Assert.Contains("[微信红包] 恭喜发财（¥200.00，已全额退款）", File.ReadAllText(notePath));
+            Assert.Contains("[微信红包] 恭喜发财（红包实际金额：¥200.00，已全额退款）", File.ReadAllText(notePath));
         }
         finally
         {
@@ -260,7 +260,7 @@ public sealed class WeChatPayBillTests
 
             Assert.Single(written);
             var content = File.ReadAllText(written[0]);
-            Assert.Contains("[微信红包] 测试红包（¥1.00）", content);
+            Assert.Contains("[微信红包] 测试红包（红包实际金额：¥1.00）", content);
         }
         finally
         {

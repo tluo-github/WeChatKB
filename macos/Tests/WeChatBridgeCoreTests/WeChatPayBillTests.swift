@@ -172,8 +172,8 @@ struct WeChatPayBillTests {
             timeZone: Self.beijing
         )
         #expect(first.matchedCount == 2)
-        #expect(first.markdown.contains("[微信红包] 测试红包（¥1.00）"))
-        #expect(first.markdown.contains("[微信红包] 回礼（¥8.88）"))
+        #expect(first.markdown.contains("[微信红包] 测试红包（红包实际金额：¥1.00）"))
+        #expect(first.markdown.contains("[微信红包] 回礼（红包实际金额：¥8.88）"))
 
         let second = RedPacketBackfill.applyToMarkdown(
             first.markdown,
@@ -242,7 +242,7 @@ struct WeChatPayBillTests {
 
         #expect(result.markdownURLs.count == 1)
         let content = try String(contentsOf: result.markdownURLs[0], encoding: .utf8)
-        #expect(content.contains("[微信红包] 测试红包（¥1.00）"))
+        #expect(content.contains("[微信红包] 测试红包（红包实际金额：¥1.00）"))
     }
 
     // MARK: - Helpers

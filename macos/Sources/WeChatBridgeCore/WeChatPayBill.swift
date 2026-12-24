@@ -887,7 +887,7 @@ public enum RedPacketBackfill {
     /// 剥离微信流回填的红包金额后缀，避免影响增量合并去重。
     public static func stripBackfillSuffix(_ line: String) -> String {
         guard line.hasPrefix(redPacketPrefix) else { return line }
-        guard let regex = try? NSRegularExpression(pattern: #"（¥\d+(?:\.\d{2})?(?:，[^）]+)?）$"#) else {
+        guard let regex = try? NSRegularExpression(pattern: #"（(?:红包实际金额[：:])?¥\d+(?:\.\d{2})?(?:，[^）]+)?）$"#) else {
             return line
         }
         let range = NSRange(line.startIndex..., in: line)
@@ -897,8 +897,8 @@ public enum RedPacketBackfill {
     /// 格式化追加在 `[微信红包]` 行末尾的金额标注。
     public static func formatAnnotation(for entry: WeChatRedPacketEntry) -> String {
         entry.isRefunded
-            ? "（\(entry.formattedAmount)，\(entry.status)）"
-            : "（\(entry.formattedAmount)）"
+            ? "（红包实际金额：\(entry.formattedAmount)，\(entry.status)）"
+            : "（红包实际金额：\(entry.formattedAmount)）"
     }
 
     /// 对单篇 Markdown 文本做红包金额回填（供导出时即时补全与单元测试）。
@@ -1062,7 +1062,7 @@ public enum RedPacketBackfill {
             pattern: #"(?m)^\*\*(.+?)\*\* · (\d{4}-\d{2}-\d{2} \d{2}:\d{2})$"#
         ),
               let suffixRegex = try? NSRegularExpression(
-                  pattern: #"（¥\d+(?:\.\d{2})?(?:，[^）]+)?）$"#
+                  pattern: #"（红包实际金额[：:]¥\d+(?:\.\d{2})?(?:，[^）]+)?）$"#
               )
         else { return nil }
 
@@ -1120,7 +1120,7 @@ public enum RedPacketBackfill {
                             fileIndex: fileIndex,
                             lineStartOffset: cursor,
                             lineLength: lineLen,
-                            originalLine: trimmedEnd,
+                            originalLine: stripBackfillSuffix(trimmedEnd),
                             sender: sender,
                             messageMinuteStart: msgMinute,
                             chatName: chatName,

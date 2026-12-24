@@ -72,8 +72,9 @@ struct EntriesPane: View {
                 }
             }
             .padding(Space.xl)
-            .frame(width: 540)
+            .frame(width: 560)
             .frame(minHeight: 220, alignment: .topLeading)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .onAppear { probe.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -98,66 +99,66 @@ struct EntriesPane: View {
     }
 
     private var folderSettings: some View {
-        VStack(spacing: 0) {
-            SettingRow(
-                title: L10n.text("知识库目录"),
-                detail: URL(
-                    fileURLWithPath: preferences.folderDeliveryPath,
-                    isDirectory: true
-                ).lastPathComponent,
-                alignment: .center
-            ) {
-                HStack(spacing: Space.s) {
-                    Button(L10n.text("在 Finder 中显示")) {
-                        NSWorkspace.shared.activateFileViewerSelecting([
-                            URL(fileURLWithPath: preferences.folderDeliveryPath, isDirectory: true)
-                        ])
-                    }
-                    .buttonStyle(SettingsActionButtonStyle())
-                    Button(L10n.text("选择文件夹…")) { chooseDeliveryFolder() }
+        VStack(alignment: .leading, spacing: Space.m) {
+            VStack(spacing: 0) {
+                SettingRow(
+                    title: L10n.text("知识库目录"),
+                    detail: URL(
+                        fileURLWithPath: preferences.folderDeliveryPath,
+                        isDirectory: true
+                    ).lastPathComponent,
+                    alignment: .center
+                ) {
+                    HStack(spacing: Space.s) {
+                        Button(L10n.text("在 Finder 中显示")) {
+                            NSWorkspace.shared.activateFileViewerSelecting([
+                                URL(fileURLWithPath: preferences.folderDeliveryPath, isDirectory: true)
+                            ])
+                        }
                         .buttonStyle(SettingsActionButtonStyle())
+                        Button(L10n.text("选择文件夹…")) { chooseDeliveryFolder() }
+                            .buttonStyle(SettingsActionButtonStyle())
+                    }
                 }
-            }
-            .padding(Space.m)
+                .padding(Space.m)
 
-            Rectangle()
-                .fill(Theme.stroke)
-                .frame(height: Stroke.hairline)
-                .padding(.leading, Space.m)
+                Rectangle()
+                    .fill(Theme.stroke)
+                    .frame(height: Stroke.hairline)
+                    .padding(.leading, Space.m)
 
-            SettingRow(
-                title: L10n.text("子文件夹"),
-                detail: L10n.text("按聊天名归档为独立目录，含 Markdown 与 attachments。"),
-                alignment: .center
-            ) {
-                TextField(L10n.text("子文件夹"), text: $preferences.folderDeliverySubfolder)
-                    .textFieldStyle(SettingsTextFieldStyle())
-                    .frame(width: SettingsControlMetrics.actionWidth)
-            }
-            .padding(Space.m)
+                SettingRow(
+                    title: L10n.text("子文件夹"),
+                    detail: L10n.text("按聊天名归档为独立目录，含 Markdown 与 attachments。"),
+                    alignment: .center
+                ) {
+                    TextField(L10n.text("子文件夹"), text: $preferences.folderDeliverySubfolder)
+                        .textFieldStyle(SettingsTextFieldStyle())
+                        .frame(width: SettingsControlMetrics.actionWidth)
+                }
+                .padding(Space.m)
 
-            Rectangle()
-                .fill(Theme.stroke)
-                .frame(height: Stroke.hairline)
-                .padding(.leading, Space.m)
+                Rectangle()
+                    .fill(Theme.stroke)
+                    .frame(height: Stroke.hairline)
+                    .padding(.leading, Space.m)
 
-            SettingRow(
-                title: L10n.text("每次导出前确认会话名"),
-                detail: L10n.text("导出到知识库或到海印处理前弹窗核对会话名，按回车直接导出，关闭则静默落盘。"),
-                alignment: .center
-            ) {
-                Toggle(L10n.text("每次导出前确认会话名"), isOn: $preferences.confirmChatNameBeforeExport)
-                    .toggleStyle(SwitchToggleStyle())
-                    .labelsHidden()
-            }
-            .padding(Space.m)
+                SettingRow(
+                    title: L10n.text("每次导出前确认会话名"),
+                    detail: L10n.text("导出到知识库或到海印处理前弹窗核对会话名，按回车直接导出，关闭则静默落盘。"),
+                    alignment: .center
+                ) {
+                    Toggle(L10n.text("每次导出前确认会话名"), isOn: $preferences.confirmChatNameBeforeExport)
+                        .toggleStyle(SwitchToggleStyle())
+                        .labelsHidden()
+                }
+                .padding(Space.m)
 
-            Rectangle()
-                .fill(Theme.stroke)
-                .frame(height: Stroke.hairline)
-                .padding(.leading, Space.m)
+                Rectangle()
+                    .fill(Theme.stroke)
+                    .frame(height: Stroke.hairline)
+                    .padding(.leading, Space.m)
 
-            VStack(alignment: .leading, spacing: Space.s) {
                 SettingRow(
                     title: L10n.text("微信账单补全红包金额"),
                     detail: redPacketBillSummary,
@@ -172,20 +173,21 @@ struct EntriesPane: View {
                         }
                     }
                 }
-                if let message = redPacketBackfillMessage {
-                    Notice(message, tone: redPacketBackfillIsError ? .bad : .info)
-                }
+                .padding(Space.m)
             }
-            .padding(Space.m)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    .strokeBorder(Theme.stroke, lineWidth: Stroke.hairline)
+            )
+
+            if let message = redPacketBackfillMessage {
+                Notice(message, tone: redPacketBackfillIsError ? .bad : .info)
+            }
         }
         .onAppear {
             redPacketBillData = WeChatRedPacketStore().load()
         }
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                .strokeBorder(Theme.stroke, lineWidth: Stroke.hairline)
-        )
     }
 
     private var cliSettings: some View {
