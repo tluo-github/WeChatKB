@@ -14,8 +14,28 @@
            Manufacturer="微信流" UpgradeCode="{9D8B6223-A1B3-4E46-95C9-9C500833E4CA}"
            Scope="perUser" InstallerVersion="500" Compressed="yes">
 
-    <MajorUpgrade DowngradeErrorMessage="已安装更新版本的微信流。" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  Schedule="afterInstallValidate"
+                  DowngradeErrorMessage="已安装更新版本的微信流。" />
     <MediaTemplate EmbedCab="yes" />
+
+    <!-- 关闭正在托盘运行的旧实例并禁止无意义的重启提示（发生在 InstallValidate 文件占用检查之前）。 -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+    <Property Id="REBOOT" Value="ReallySuppress" />
+    <util:CloseApplication Id="CloseWeChatBridgeMain"
+                           Target="WeChatBridge.Windows.exe"
+                           CloseMessage="yes"
+                           EndSessionMessage="yes"
+                           Timeout="2"
+                           RebootPrompt="no"
+                           TerminateProcess="0" />
+    <util:CloseApplication Id="CloseWeChatBridgeShareTarget"
+                           Target="WeChatBridge.ShareTarget.exe"
+                           CloseMessage="yes"
+                           EndSessionMessage="yes"
+                           Timeout="2"
+                           RebootPrompt="no"
+                           TerminateProcess="0" />
 
     <ui:WixUI Id="WixUI_InstallDir" />
     <WixVariable Id="WixUILicenseRtf" Value="$(var.PayloadDir)\LICENSE.rtf" />
@@ -81,7 +101,8 @@
     <InstallExecuteSequence>
       <!-- keep the keeper mutex free and drop file locks before we touch files -->
       <Custom Action="KillRunningInstances" After="InstallInitialize" />
-      <Custom Action="UnregisterShareTarget" Before="RemoveFiles" Condition="Installed AND REMOVE" />
+      <!-- 仅在真正卸载时反注册微信分享入口；升级时跳过，避免覆盖安装卸载旧包时误删刚注册的新入口。 -->
+      <Custom Action="UnregisterShareTarget" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="RegisterShareTarget" After="InstallFiles" Condition="NOT REMOVE" />
     </InstallExecuteSequence>
   </Fragment>
