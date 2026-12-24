@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 import WeChatBridgeCore
 import SwiftUI
 
@@ -8,6 +9,9 @@ struct EntriesPane: View {
     @ObservedObject var preferences: Preferences
     @StateObject private var probe = ShareEntryProbe()
     @State private var configuration: EntryConfiguration?
+    @State private var redPacketBillData: WeChatPayBillStoreData = WeChatRedPacketStore().load()
+    @State private var redPacketBackfillMessage: String?
+    @State private var redPacketBackfillIsError = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.section) {
@@ -147,6 +151,35 @@ struct EntriesPane: View {
                     .labelsHidden()
             }
             .padding(Space.m)
+
+            Rectangle()
+                .fill(Theme.stroke)
+                .frame(height: Stroke.hairline)
+                .padding(.leading, Space.m)
+
+            VStack(alignment: .leading, spacing: Space.s) {
+                SettingRow(
+                    title: L10n.text("微信账单补全红包金额"),
+                    detail: redPacketBillSummary,
+                    alignment: .center
+                ) {
+                    HStack(spacing: Space.s) {
+                        Button(L10n.text("导入微信账单…")) { importWeChatPayBill() }
+                            .buttonStyle(SettingsActionButtonStyle())
+                        if !redPacketBillData.entries.isEmpty {
+                            Button(L10n.text("清空账单")) { clearWeChatPayBill() }
+                                .buttonStyle(SettingsActionButtonStyle())
+                        }
+                    }
+                }
+                if let message = redPacketBackfillMessage {
+                    Notice(message, tone: redPacketBackfillIsError ? .bad : .info)
+                }
+            }
+            .padding(Space.m)
+        }
+        .onAppear {
+            redPacketBillData = WeChatRedPacketStore().load()
         }
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .overlay(
@@ -250,6 +283,72 @@ struct EntriesPane: View {
         )
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         preferences.folderDeliveryPath = folder.path
+    }
+
+    private var redPacketBillSummary: String {
+        if redPacketBillData.entries.isEmpty {
+            return L10n.text("导入手机微信导出的账单（.xlsx / .csv），自动补全导出 Markdown 中的红包金额。")
+        }
+        if let nickname = redPacketBillData.accountNickname, !nickname.isEmpty {
+            return L10n.format("已导入 %d 笔红包记录（账号：%@），导出新聊天时自动补全。", redPacketBillData.entries.count, nickname)
+        }
+        return L10n.format("已导入 %d 笔红包记录，导出新聊天时自动补全。", redPacketBillData.entries.count)
+    }
+
+    private func importWeChatPayBill() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = L10n.text("导入账单")
+        var allowed: [UTType] = [.commaSeparatedText]
+        if let xlsx = UTType(filenameExtension: "xlsx") {
+            allowed.insert(xlsx, at: 0)
+        }
+        panel.allowedContentTypes = allowed
+
+        guard panel.runModal() == .OK, let billURL = panel.url else { return }
+        let store = WeChatRedPacketStore()
+        do {
+            let result = try store.importFile(at: billURL)
+            redPacketBillData = result.merged
+            let root = KnowledgeDelivery.rootDirectory(
+                folderPath: preferences.folderDeliveryPath,
+                subfolder: preferences.folderDeliverySubfolder
+            )
+            let summary = RedPacketBackfill.backfillDirectories([root], billData: result.merged)
+            redPacketBackfillIsError = false
+            if summary.matchedMessages > 0 {
+                redPacketBackfillMessage = L10n.format(
+                    "已匹配 %d 条红包金额，更新 %d 篇笔记（账单共 %d 笔红包）。",
+                    summary.matchedMessages,
+                    summary.updatedFiles,
+                    result.parsed.entries.count
+                )
+            } else if summary.alreadyFilledMessages > 0 {
+                redPacketBackfillMessage = L10n.format(
+                    "扫描 %d 篇笔记，%d 条红包已有金额，无需重复写入。",
+                    summary.scannedFiles,
+                    summary.alreadyFilledMessages
+                )
+            } else {
+                redPacketBackfillMessage = L10n.format(
+                    "已导入 %d 笔红包账单；扫描 %d 篇笔记，暂未找到可匹配的新红包。",
+                    result.parsed.entries.count,
+                    summary.scannedFiles
+                )
+            }
+        } catch {
+            redPacketBackfillIsError = true
+            redPacketBackfillMessage = L10n.format("导入账单失败：%@", error.localizedDescription)
+        }
+    }
+
+    private func clearWeChatPayBill() {
+        WeChatRedPacketStore().clear()
+        redPacketBillData = WeChatPayBillStoreData()
+        redPacketBackfillIsError = false
+        redPacketBackfillMessage = L10n.text("已清空本地红包账单缓存。")
     }
 }
 

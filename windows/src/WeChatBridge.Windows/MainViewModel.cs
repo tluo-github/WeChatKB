@@ -185,10 +185,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 {
     private readonly InboxPaths _paths;
     private readonly InboxReader _reader;
+    private readonly string? _configDirectory;
     private readonly AppSettingsStore _settingsStore;
     private readonly ForwardTargetStore _targetStore;
+    private readonly WeChatRedPacketStore _redPacketStore;
 
     private AppSettings _settings;
+    private string? _lastRedPacketBackfillStatus;
     private List<ReadyBatch> _batches = [];
     private DeliveryEngine? _delivery;
     private readonly Action<PastePayload>? _copyPayload;
@@ -219,8 +222,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         _paths = paths;
         _reader = new InboxReader(paths);
+        _configDirectory = configDirectory;
         _settingsStore = new AppSettingsStore(configDirectory);
         _targetStore = new ForwardTargetStore(configDirectory);
+        _redPacketStore = new WeChatRedPacketStore(configDirectory);
         _delivery = delivery;
         _copyPayload = copyPayload;
         _scenes = scenes;
@@ -766,7 +771,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     var paths = batch.Items.Select(i => i.FullPath).ToList();
                     var written = KnowledgeDelivery.Deliver(
                         paths, vault, action == ShareAction.Obsidian ? _settings.ObsidianSubfolder : _settings.DeliverySubfolder,
-                        choice.GroupName, null);
+                        choice.GroupName, null, configDirectory: _configDirectory);
                     if (action == ShareAction.Obsidian && _settings.OpenObsidianAfterDelivery)
                         OpenInObsidian(vault, written);
                     // No scene or insights to advance; the call still stamps
@@ -1182,6 +1187,131 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         var name = Path.GetFileNameWithoutExtension(identifier);
         return name is "cmd" or "powershell" or "pwsh" or "wt" or "WindowsTerminal"
             or "hyper" or "alacritty" or "wezterm" or "mintty" or "Tabby";
+    }
+
+    public bool HasRedPacketBillData => _redPacketStore.Load().Entries.Count > 0;
+
+    public string RedPacketBillSummary
+    {
+        get
+        {
+            var data = _redPacketStore.Load();
+            if (data.Entries.Count == 0)
+                return L10n.Text("尚未导入微信支付账单。");
+            return string.IsNullOrWhiteSpace(data.AccountNickname)
+                ? L10n.Format($"已导入 {data.Entries.Count} 笔红包记录，导出新聊天时自动补全。")
+                : L10n.Format($"已导入 {data.Entries.Count} 笔红包记录（账号：{data.AccountNickname}），导出新聊天时自动补全。");
+        }
+    }
+
+    public string? LastRedPacketBackfillStatus
+    {
+        get => _lastRedPacketBackfillStatus;
+        private set => Set(ref _lastRedPacketBackfillStatus, value);
+    }
+
+    public IReadOnlyList<string> ConfiguredMarkdownRoots()
+    {
+        var roots = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void TryAdd(string? basePath, string subfolder)
+        {
+            if (string.IsNullOrWhiteSpace(basePath) || !Directory.Exists(basePath))
+                return;
+            var sub = DisplayName.SubfolderPath(subfolder);
+            var combined = sub.Length == 0 ? basePath : Path.Combine(basePath, sub);
+            var target = Directory.Exists(combined) ? combined : basePath;
+            if (seen.Add(Path.GetFullPath(target)))
+                roots.Add(target);
+        }
+
+        TryAdd(_settings.DeliveryFolderPath, _settings.DeliverySubfolder);
+        TryAdd(_settings.ObsidianVaultPath, _settings.ObsidianSubfolder);
+        return roots;
+    }
+
+    public RedPacketBackfillSummary? ImportWeChatPayBill(string billFilePath, string? targetFolderOverride = null)
+    {
+        try
+        {
+            var (parsed, merged, _) = _redPacketStore.ImportFile(billFilePath);
+            OnPropertyChanged(nameof(HasRedPacketBillData));
+            OnPropertyChanged(nameof(RedPacketBillSummary));
+
+            IReadOnlyList<string> roots = !string.IsNullOrWhiteSpace(targetFolderOverride)
+                ? [targetFolderOverride]
+                : ConfiguredMarkdownRoots();
+
+            if (roots.Count == 0)
+            {
+                var status = parsed.Entries.Count == 0
+                    ? L10n.Text("账单中未找到微信红包记录。")
+                    : L10n.Format($"已读取 {parsed.Entries.Count} 笔红包记录；请选择要补全的 Markdown 文件夹。");
+                LastRedPacketBackfillStatus = status;
+                ToastRequested?.Invoke(status, null, null, parsed.Entries.Count == 0);
+                return null;
+            }
+
+            var summary = RedPacketBackfill.BackfillDirectories(roots, merged);
+            var message = FormatBackfillMessage(parsed.Entries.Count, summary);
+            LastRedPacketBackfillStatus = message;
+            ToastRequested?.Invoke(message, null, null, false);
+            return summary;
+        }
+        catch (Exception error)
+        {
+            var message = L10n.Format($"导入账单失败：{error.Message}");
+            LastRedPacketBackfillStatus = message;
+            ToastRequested?.Invoke(message, null, null, true);
+            return null;
+        }
+    }
+
+    public RedPacketBackfillSummary? BackfillRedPacketsInFolder(string folderPath)
+    {
+        try
+        {
+            var data = _redPacketStore.Load();
+            if (data.Entries.Count == 0)
+            {
+                var emptyMessage = L10n.Text("请先导入微信支付账单文件（.xlsx 或 .csv）。");
+                LastRedPacketBackfillStatus = emptyMessage;
+                ToastRequested?.Invoke(emptyMessage, null, null, true);
+                return null;
+            }
+
+            var summary = RedPacketBackfill.BackfillDirectories([folderPath], data);
+            var message = FormatBackfillMessage(data.Entries.Count, summary);
+            LastRedPacketBackfillStatus = message;
+            ToastRequested?.Invoke(message, null, null, false);
+            return summary;
+        }
+        catch (Exception error)
+        {
+            var message = L10n.Format($"补全红包金额失败：{error.Message}");
+            LastRedPacketBackfillStatus = message;
+            ToastRequested?.Invoke(message, null, null, true);
+            return null;
+        }
+    }
+
+    public void ClearWeChatPayBill()
+    {
+        _redPacketStore.Clear();
+        LastRedPacketBackfillStatus = null;
+        OnPropertyChanged(nameof(HasRedPacketBillData));
+        OnPropertyChanged(nameof(RedPacketBillSummary));
+        ToastRequested?.Invoke(L10n.Text("已清空本地红包账单缓存"), null, null, false);
+    }
+
+    private static string FormatBackfillMessage(int billRedPacketCount, RedPacketBackfillSummary summary)
+    {
+        if (summary.MatchedMessages > 0)
+            return L10n.Format($"已匹配 {summary.MatchedMessages} 条红包金额，更新 {summary.UpdatedFiles} 篇笔记（账单共 {billRedPacketCount} 笔红包）。");
+        if (summary.AlreadyFilledMessages > 0)
+            return L10n.Format($"扫描 {summary.ScannedFiles} 篇笔记，{summary.AlreadyFilledMessages} 条红包已有金额，无需重复写入。");
+        return L10n.Format($"已导入 {billRedPacketCount} 笔红包账单；扫描 {summary.ScannedFiles} 篇笔记，暂未找到可匹配的新红包。");
     }
 
     private void SaveSettings() => _settingsStore.Save(_settings);

@@ -268,7 +268,7 @@ public enum MarkdownNote {
         let content = body
             .replacingOccurrences(of: "\r\n", with: "\n")
             .components(separatedBy: "\n")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .map { RedPacketBackfill.stripBackfillSuffix($0.trimmingCharacters(in: .whitespaces)) }
             .filter { line in
                 !line.isEmpty
                     && !line.hasPrefix("[[")

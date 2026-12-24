@@ -231,12 +231,13 @@ public static class ObsidianNote
 
     /// <summary>
     /// One record's identity in a note: sender, minute, and the body stripped
-    /// of blank edges and any wiki-link lines this writer appended beside it.
+    /// of blank edges, any wiki-link lines this writer appended beside it, and
+    /// any red-packet amount annotation backfilled from WeChat Pay bills.
     /// </summary>
     private static string MessageKey(string sender, string stamp, string body)
     {
         var lines = body.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')
-            .Select(line => line.TrimEnd())
+            .Select(line => RedPacketBackfill.StripBackfillSuffix(line.TrimEnd()))
             .Where(line => line.Length > 0
                 && !line.StartsWith("![[", StringComparison.Ordinal)
                 && !line.StartsWith("[[", StringComparison.Ordinal))

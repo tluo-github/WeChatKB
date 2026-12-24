@@ -47,7 +47,7 @@ public static class KnowledgeDelivery
         var settings = new ObsidianSettingsStore(configDirectory).Load();
         if (string.IsNullOrEmpty(settings.VaultPath))
             throw new FailureException(FailureKind.NotConfigured);
-        return Deliver(paths, settings.VaultPath, settings.Subfolder, chatName, sceneName, cancellationToken);
+        return Deliver(paths, settings.VaultPath, settings.Subfolder, chatName, sceneName, cancellationToken, configDirectory);
     }
 
     public static List<string> Deliver(
@@ -56,12 +56,14 @@ public static class KnowledgeDelivery
         string subfolder,
         string? chatName,
         string? sceneName,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? configDirectory = null)
     {
         if (paths.Count == 0)
             throw new FailureException(FailureKind.UnreadableArchive);
         FolderDelivery.ValidateFolder(vaultPath);
 
+        var billData = new WeChatRedPacketStore(configDirectory).Load();
         var folderName = DisplayName.SubfolderPath(subfolder);
         if (folderName.Length == 0) folderName = "微信流";
         var root = Path.Combine(vaultPath, folderName);
@@ -101,6 +103,8 @@ public static class KnowledgeDelivery
                 transcript,
                 archiveName: Path.GetFileName(archive),
                 attachments: media);
+            if (billData.Entries.Count > 0)
+                markdown = RedPacketBackfill.ApplyToMarkdown(markdown, billData, chatName).Markdown;
             // One note per conversation: re-forwarding a chat re-exports the
             // same messages, so a same-named note merges rather than spawning
             // 「… 2.md」 copies of them.
@@ -108,12 +112,24 @@ public static class KnowledgeDelivery
             var preferred = Path.Combine(root, noteName);
             if (transcript is not null && File.Exists(preferred))
             {
+                var existing = File.ReadAllText(preferred);
                 var merge = ObsidianNote.TryMerge(
-                    File.ReadAllText(preferred), transcript, media,
+                    existing, transcript, media,
                     Path.GetFileName(archive), chatName, sceneName,
                     DateTimeOffset.Now, out var mergedMarkdown);
                 if (merge == ObsidianNote.MergeOutcome.Merged)
-                    WriteAtomic(preferred, mergedMarkdown!);
+                {
+                    var output = billData.Entries.Count > 0
+                        ? RedPacketBackfill.ApplyToMarkdown(mergedMarkdown!, billData, chatName).Markdown
+                        : mergedMarkdown!;
+                    WriteAtomic(preferred, output);
+                }
+                else if (merge == ObsidianNote.MergeOutcome.NothingNew && billData.Entries.Count > 0)
+                {
+                    var backfilled = RedPacketBackfill.ApplyToMarkdown(existing, billData, chatName);
+                    if (backfilled.MatchedCount > 0)
+                        WriteAtomic(preferred, backfilled.Markdown);
+                }
                 if (merge != ObsidianNote.MergeOutcome.NotApplicable)
                 {
                     written.Add(preferred);

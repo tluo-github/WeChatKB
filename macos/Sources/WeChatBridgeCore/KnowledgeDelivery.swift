@@ -78,18 +78,21 @@ public enum KnowledgeDelivery {
         subfolder: String,
         chatName: String?,
         sceneName: String?,
-        timeZone: TimeZone = .current
+        timeZone: TimeZone = .current,
+        redPacketStore: WeChatRedPacketStore? = nil
     ) throws -> DeliveryResult {
         let folder = URL(fileURLWithPath: folderPath, isDirectory: true)
         try FolderDelivery.validateFolder(folder)
 
         let root = rootDirectory(folderPath: folderPath, subfolder: subfolder)
+        let billData = (redPacketStore ?? WeChatRedPacketStore()).load()
         return try write(
             urls: urls,
             root: root,
             chatName: chatName,
             sceneName: sceneName,
-            timeZone: timeZone
+            timeZone: timeZone,
+            billData: billData
         )
     }
 
@@ -103,7 +106,8 @@ public enum KnowledgeDelivery {
         root: URL,
         chatName: String?,
         sceneName: String?,
-        timeZone: TimeZone
+        timeZone: TimeZone,
+        billData: WeChatPayBillStoreData
     ) throws -> DeliveryResult {
         guard !urls.isEmpty else { throw Failure.unreadableArchive }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -151,7 +155,18 @@ public enum KnowledgeDelivery {
                ) {
                 sawStructuredTranscript = true
                 if fresh.isEmpty {
-                    // 全部消息已在笔记中：不重复写文件，也不重复拷贝旧附件。
+                    // 全部消息已在笔记中：不重复写文件，但若已导入微信账单则顺手补全已有红包金额。
+                    if !billData.entries.isEmpty {
+                        let backfilled = RedPacketBackfill.applyToMarkdown(
+                            existing,
+                            billData: billData,
+                            chatNameHint: chatName,
+                            timeZone: timeZone
+                        )
+                        if backfilled.matchedCount > 0 {
+                            try Data(backfilled.markdown.utf8).write(to: preferred, options: .atomic)
+                        }
+                    }
                     if writtenSet.insert(preferred).inserted { written.append(preferred) }
                     continue
                 }
@@ -171,7 +186,15 @@ public enum KnowledgeDelivery {
                     mergedAt: Date(),
                     timeZone: timeZone
                 ) {
-                    try Data(merged.utf8).write(to: preferred, options: .atomic)
+                    let output = billData.entries.isEmpty
+                        ? merged
+                        : RedPacketBackfill.applyToMarkdown(
+                            merged,
+                            billData: billData,
+                            chatNameHint: chatName,
+                            timeZone: timeZone
+                        ).markdown
+                    try Data(output.utf8).write(to: preferred, options: .atomic)
                     if writtenSet.insert(preferred).inserted { written.append(preferred) }
                     recordAddedAttachments(extracted.addedURLs)
                     batchInsights.merge(insights(for: fresh))
@@ -205,7 +228,7 @@ public enum KnowledgeDelivery {
                 ])
             }
 
-            let markdown = MarkdownNote.render(
+            let rendered = MarkdownNote.render(
                 title: title,
                 chatName: chatName,
                 sceneName: sceneName,
@@ -216,6 +239,14 @@ public enum KnowledgeDelivery {
                 archiveIsStandaloneFile: !isZip,
                 timeZone: timeZone
             )
+            let markdown = billData.entries.isEmpty
+                ? rendered
+                : RedPacketBackfill.applyToMarkdown(
+                    rendered,
+                    billData: billData,
+                    chatNameHint: chatName,
+                    timeZone: timeZone
+                ).markdown
             let note = uniqueURL(
                 in: chatDir,
                 name: safeTitle + ".md"

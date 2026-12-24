@@ -79,6 +79,73 @@ public partial class EntriesPane : UserControl
             model.DeliveryFolderPath = dialog.FolderName;
     }
 
+    private void ImportWeChatPayBill_Click(object sender, RoutedEventArgs e)
+    {
+        if (Model is not { } model)
+            return;
+        var dialog = new OpenFileDialog
+        {
+            Title = L10n.Text("选择微信支付账单文件"),
+            Filter = L10n.Text("微信支付账单 (*.xlsx;*.csv)|*.xlsx;*.csv|所有文件 (*.*)|*.*"),
+            CheckFileExists = true,
+            Multiselect = false,
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true)
+            return;
+
+        string? overrideFolder = null;
+        if (model.ConfiguredMarkdownRoots().Count == 0)
+        {
+            var folderDialog = new OpenFolderDialog
+            {
+                Title = L10n.Text("选择要补全红包金额的 Markdown 文件夹"),
+                Multiselect = false,
+            };
+            if (folderDialog.ShowDialog(Window.GetWindow(this)) == true)
+                overrideFolder = folderDialog.FolderName;
+        }
+        model.ImportWeChatPayBill(dialog.FileName, overrideFolder);
+    }
+
+    private void BackfillRedPacketsFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (Model is not { } model)
+            return;
+        if (!model.HasRedPacketBillData)
+        {
+            var billDialog = new OpenFileDialog
+            {
+                Title = L10n.Text("请先选择微信支付账单文件"),
+                Filter = L10n.Text("微信支付账单 (*.xlsx;*.csv)|*.xlsx;*.csv|所有文件 (*.*)|*.*"),
+                CheckFileExists = true,
+                Multiselect = false,
+            };
+            if (billDialog.ShowDialog(Window.GetWindow(this)) != true)
+                return;
+
+            var folderDialog = new OpenFolderDialog
+            {
+                Title = L10n.Text("选择要补全红包金额的 Markdown 文件夹"),
+                Multiselect = false,
+            };
+            if (folderDialog.ShowDialog(Window.GetWindow(this)) != true)
+                return;
+            model.ImportWeChatPayBill(billDialog.FileName, folderDialog.FolderName);
+            return;
+        }
+
+        var folder = new OpenFolderDialog
+        {
+            Title = L10n.Text("选择要补全红包金额的 Markdown 文件夹"),
+            Multiselect = false,
+        };
+        if (folder.ShowDialog(Window.GetWindow(this)) == true)
+            model.BackfillRedPacketsInFolder(folder.FolderName);
+    }
+
+    private void ClearWeChatPayBill_Click(object sender, RoutedEventArgs e) =>
+        Model?.ClearWeChatPayBill();
+
     private void ChooseVault_Click(object sender, RoutedEventArgs e)
     {
         if (Model is not { } model)

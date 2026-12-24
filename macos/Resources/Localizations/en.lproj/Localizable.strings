@@ -638,3 +638,21 @@
 "%d 分钟前" = "%dm ago";
 "%d 小时前" = "%dh ago";
 "%d 天前" = "%dd ago";
+
+/* WeChat Pay Bill Red Packet Backfill */
+"未找到微信支付账单文件。" = "WeChat Pay bill file not found.";
+"微信支付账单文件为空。" = "The WeChat Pay bill file is empty.";
+"未识别到微信支付账单表头，请确认导入的是微信官方导出的账单文件（.xlsx 或 .csv）。" = "Could not recognize the WeChat Pay bill header. Please make sure this is an official WeChat Pay bill export (.xlsx or .csv).";
+"无法读取账单 .xlsx 工作表内容。" = "Unable to read the bill .xlsx worksheet content.";
+"微信账单补全红包金额" = "Backfill Red Packet Amounts";
+"导入微信账单…" = "Import WeChat Pay Bill…";
+"清空账单" = "Clear Bill Cache";
+"导入账单" = "Import Bill";
+"导入手机微信导出的账单（.xlsx / .csv），自动补全导出 Markdown 中的红包金额。" = "Import an official WeChat Pay bill (.xlsx / .csv) to backfill red packet amounts into exported Markdown notes.";
+"已导入 %d 笔红包记录（账号：%@），导出新聊天时自动补全。" = "Imported %d red packet records (account: %@); newly exported chats will be backfilled automatically.";
+"已导入 %d 笔红包记录，导出新聊天时自动补全。" = "Imported %d red packet records; newly exported chats will be backfilled automatically.";
+"已匹配 %d 条红包金额，更新 %d 篇笔记（账单共 %d 笔红包）。" = "Matched %d red packet amount(s) across %d note(s) (%d red packets in bill).";
+"扫描 %d 篇笔记，%d 条红包已有金额，无需重复写入。" = "Scanned %d note(s); %d red packet(s) already have amounts.";
+"已导入 %d 笔红包账单；扫描 %d 篇笔记，暂未找到可匹配的新红包。" = "Imported %d red packet record(s); scanned %d note(s) and found no new matches.";
+"导入账单失败：%@" = "Failed to import bill: %@";
+"已清空本地红包账单缓存。" = "Cleared cached red packet bill records.";

@@ -102,6 +102,20 @@ public enum WeChatNativeArchive {
         return count
     }
 
+    /// 读取 ZIP 内匹配条件的条目原始字节，供 `.xlsx` 等内部只读解析复用。
+    internal static func readEntries(
+        _ data: Data,
+        matching predicate: (String) -> Bool,
+        checkCancellation: () throws -> Void = {}
+    ) throws -> [String: Data] {
+        var result: [String: Data] = [:]
+        for entry in try directory(data) where !entry.name.hasSuffix("/") && predicate(entry.name) {
+            try checkCancellation()
+            result[entry.name] = try read(entry, from: data, collect: true, checkCancellation: checkCancellation)
+        }
+        return result
+    }
+
     private struct Entry {
         let name: String
         let method: Int
