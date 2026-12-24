@@ -72,7 +72,7 @@ jobs:
           }
           "WIX_EXT_DIR=$wixExtDir" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Build Windows Setup.exe installer and portable zip
+      - name: Build Windows Setup.exe installer
         shell: pwsh
         env:
           VERSION: ${{ steps.meta.outputs.version }}
@@ -119,28 +119,6 @@ jobs:
           "$setupHash  WeChatKB-$env:VERSION-win-x64-Setup.exe" | Out-File -FilePath "$setupPath.sha256" -Encoding ascii
           Write-Output "Built $setupPath ($setupHash)"
 
-          # Also package the signed self-contained payload as a portable zip.
-          $payload = Join-Path $installerDist 'payload\x64'
-          $readme = @"
-          WeChatKB (微信流) Windows x64 Portable v$env:VERSION
-          ====================================================
-
-          推荐直接下载 WeChatKB-$env:VERSION-win-x64-Setup.exe 双击一键安装（自动配置分享入口，无需手动运行脚本）。
-
-          如使用本便携压缩包：
-          1. 解压到固定目录（例如 C:\Apps\WeChatKB，后续请勿随意移动该目录）。
-          2. 首次使用如需在微信「转发到其他应用」中看到入口，请运行：
-             powershell -ExecutionPolicy Bypass -File .\Register-ShareTarget.ps1
-          3. 双击运行 WeChatBridge.Windows.exe 即可使用。
-          "@
-          [IO.File]::WriteAllText((Join-Path $payload 'README-Windows.txt'), $readme, [Text.UTF8Encoding]::new($false))
-
-          $zipPath = Join-Path $distDir "WeChatKB-$env:VERSION-win-x64.zip"
-          Compress-Archive -Path "$payload\*" -DestinationPath $zipPath -Force
-          $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$zipHash  WeChatKB-$env:VERSION-win-x64.zip" | Out-File -FilePath "$zipPath.sha256" -Encoding ascii
-          Write-Output "Built $zipPath ($zipHash)"
-
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
@@ -148,10 +126,8 @@ jobs:
           path: |
             windows/artifacts/release/WeChatKB-${{ steps.meta.outputs.version }}-win-x64-Setup.exe
             windows/artifacts/release/WeChatKB-${{ steps.meta.outputs.version }}-win-x64-Setup.exe.sha256
-            windows/artifacts/release/WeChatKB-${{ steps.meta.outputs.version }}-win-x64.zip
-            windows/artifacts/release/WeChatKB-${{ steps.meta.outputs.version }}-win-x64.zip.sha256
 
-      - name: Attach Windows installers to GitHub Release
+      - name: Attach Windows installer to GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -160,13 +136,11 @@ jobs:
         run: |
           $setup = "windows/artifacts/release/WeChatKB-$env:VERSION-win-x64-Setup.exe"
           $setupSha = "$setup.sha256"
-          $zip = "windows/artifacts/release/WeChatKB-$env:VERSION-win-x64.zip"
-          $zipSha = "$zip.sha256"
           $exists = $true
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE -ne 0) { $exists = $false }
           if ($exists) {
-            gh release upload $env:TAG $setup $setupSha $zip $zipSha --clobber
+            gh release upload $env:TAG $setup $setupSha --clobber
           } else {
-            gh release create $env:TAG $setup $setupSha $zip $zipSha --title "WeChatKB（微信流）$env:TAG" --generate-notes
+            gh release create $env:TAG $setup $setupSha --title "WeChatKB（微信流）$env:TAG" --generate-notes
           }
