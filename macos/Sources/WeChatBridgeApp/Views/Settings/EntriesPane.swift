@@ -159,20 +159,28 @@ struct EntriesPane: View {
                     .frame(height: Stroke.hairline)
                     .padding(.leading, Space.m)
 
-                SettingRow(
-                    title: L10n.text("微信账单补全红包金额"),
-                    detail: redPacketBillSummary,
-                    alignment: .center
-                ) {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L10n.text("微信账单补全红包金额"))
+                            .font(Typo.rowTitle)
+                            .foregroundStyle(Theme.ink)
+                        Text(redPacketBillSummary)
+                            .font(Typo.paneCaption)
+                            .foregroundStyle(Theme.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     HStack(spacing: Space.s) {
                         Button(L10n.text("导入微信账单…")) { importWeChatPayBill() }
                             .buttonStyle(SettingsActionButtonStyle())
                         if !redPacketBillData.entries.isEmpty {
+                            Button(L10n.text("选择目录补全…")) { backfillSelectedDirectory() }
+                                .buttonStyle(SettingsActionButtonStyle())
                             Button(L10n.text("清空账单")) { clearWeChatPayBill() }
                                 .buttonStyle(SettingsActionButtonStyle())
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(Space.m)
             }
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
@@ -298,51 +306,100 @@ struct EntriesPane: View {
     }
 
     private func importWeChatPayBill() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = false
-        panel.canChooseFiles = true
-        panel.allowsMultipleSelection = false
-        panel.prompt = L10n.text("导入账单")
+        let billPanel = NSOpenPanel()
+        billPanel.canChooseDirectories = false
+        billPanel.canChooseFiles = true
+        billPanel.allowsMultipleSelection = false
+        billPanel.message = L10n.text("第 1 步：选择手机微信导出的支付账单（.xlsx 或 .csv）")
+        billPanel.prompt = L10n.text("下一步：选目录")
         var allowed: [UTType] = [.commaSeparatedText]
         if let xlsx = UTType(filenameExtension: "xlsx") {
             allowed.insert(xlsx, at: 0)
         }
-        panel.allowedContentTypes = allowed
+        billPanel.allowedContentTypes = allowed
 
-        guard panel.runModal() == .OK, let billURL = panel.url else { return }
+        guard billPanel.runModal() == .OK, let billURL = billPanel.url else { return }
         let store = WeChatRedPacketStore()
         do {
             let result = try store.importFile(at: billURL)
             redPacketBillData = result.merged
-            let root = KnowledgeDelivery.rootDirectory(
-                folderPath: preferences.folderDeliveryPath,
-                subfolder: preferences.folderDeliverySubfolder
-            )
-            let summary = RedPacketBackfill.backfillDirectories([root], billData: result.merged)
-            redPacketBackfillIsError = false
-            if summary.matchedMessages > 0 {
+            guard let targetDir = chooseRedPacketTargetDirectory() else {
+                redPacketBackfillIsError = false
                 redPacketBackfillMessage = L10n.format(
-                    "已匹配 %d 条红包金额，更新 %d 篇笔记（账单共 %d 笔红包）。",
-                    summary.matchedMessages,
-                    summary.updatedFiles,
+                    "已导入 %d 笔红包记录，尚未指定补全目录（可点「选择目录补全…」继续）。",
                     result.parsed.entries.count
                 )
-            } else if summary.alreadyFilledMessages > 0 {
-                redPacketBackfillMessage = L10n.format(
-                    "扫描 %d 篇笔记，%d 条红包已有金额，无需重复写入。",
-                    summary.scannedFiles,
-                    summary.alreadyFilledMessages
-                )
-            } else {
-                redPacketBackfillMessage = L10n.format(
-                    "已导入 %d 笔红包账单；扫描 %d 篇笔记，暂未找到可匹配的新红包。",
-                    result.parsed.entries.count,
-                    summary.scannedFiles
-                )
+                return
             }
+            runBackfill(
+                in: targetDir,
+                billData: result.merged,
+                billCount: result.parsed.entries.count
+            )
         } catch {
             redPacketBackfillIsError = true
             redPacketBackfillMessage = L10n.format("导入账单失败：%@", error.localizedDescription)
+        }
+    }
+
+    private func backfillSelectedDirectory() {
+        let data = WeChatRedPacketStore().load()
+        redPacketBillData = data
+        guard !data.entries.isEmpty else {
+            importWeChatPayBill()
+            return
+        }
+        guard let targetDir = chooseRedPacketTargetDirectory() else { return }
+        runBackfill(in: targetDir, billData: data, billCount: data.entries.count)
+    }
+
+    private func chooseRedPacketTargetDirectory() -> URL? {
+        let dirPanel = NSOpenPanel()
+        dirPanel.canChooseDirectories = true
+        dirPanel.canChooseFiles = false
+        dirPanel.allowsMultipleSelection = false
+        dirPanel.canCreateDirectories = false
+        dirPanel.message = L10n.text("第 2 步：选择要补全红包金额的导出目录（默认定位在当前知识库）")
+        dirPanel.prompt = L10n.text("补全此目录")
+        let defaultRoot = KnowledgeDelivery.rootDirectory(
+            folderPath: preferences.folderDeliveryPath,
+            subfolder: preferences.folderDeliverySubfolder
+        )
+        if FileManager.default.fileExists(atPath: defaultRoot.path) {
+            dirPanel.directoryURL = defaultRoot
+        } else {
+            dirPanel.directoryURL = URL(fileURLWithPath: preferences.folderDeliveryPath, isDirectory: true)
+        }
+        guard dirPanel.runModal() == .OK else { return nil }
+        return dirPanel.url
+    }
+
+    private func runBackfill(in directory: URL, billData: WeChatPayBillStoreData, billCount: Int) {
+        let summary = RedPacketBackfill.backfillDirectories([directory], billData: billData)
+        let folderLabel = directory.lastPathComponent
+        redPacketBackfillIsError = false
+        if summary.matchedMessages > 0 {
+            redPacketBackfillMessage = L10n.format(
+                "已在「%@」匹配 %d 条红包金额，更新 %d 篇笔记（账单共 %d 笔红包）。",
+                folderLabel,
+                summary.matchedMessages,
+                summary.updatedFiles,
+                billCount
+            )
+        } else if summary.alreadyFilledMessages > 0 {
+            redPacketBackfillMessage = L10n.format(
+                "扫描「%@」共 %d 篇笔记，%d 条红包已有金额，无需重复写入。",
+                folderLabel,
+                summary.scannedFiles,
+                summary.alreadyFilledMessages
+            )
+        } else {
+            redPacketBackfillMessage = L10n.format(
+                "已导入 %d 笔红包账单；扫描「%@」共 %d 篇笔记，暂未找到可匹配的新红包。",
+                billCount,
+                folderLabel,
+                summary.scannedFiles
+            )
         }
     }
 

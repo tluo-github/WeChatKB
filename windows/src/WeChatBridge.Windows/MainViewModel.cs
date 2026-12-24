@@ -1231,7 +1231,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         return roots;
     }
 
-    public RedPacketBackfillSummary? ImportWeChatPayBill(string billFilePath, string? targetFolderOverride = null)
+    public RedPacketBackfillSummary? ImportWeChatPayBill(
+        string billFilePath,
+        string? targetFolderOverride = null,
+        bool requireExplicitFolder = false)
     {
         try
         {
@@ -1241,20 +1244,21 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
             IReadOnlyList<string> roots = !string.IsNullOrWhiteSpace(targetFolderOverride)
                 ? [targetFolderOverride]
-                : ConfiguredMarkdownRoots();
+                : requireExplicitFolder ? Array.Empty<string>() : ConfiguredMarkdownRoots();
 
             if (roots.Count == 0)
             {
                 var status = parsed.Entries.Count == 0
                     ? L10n.Text("账单中未找到微信红包记录。")
-                    : L10n.Format($"已读取 {parsed.Entries.Count} 笔红包记录；请选择要补全的 Markdown 文件夹。");
+                    : L10n.Format($"已导入 {parsed.Entries.Count} 笔红包记录，尚未指定补全目录（可点「选择文件夹补全…」继续）。");
                 LastRedPacketBackfillStatus = status;
                 ToastRequested?.Invoke(status, null, null, parsed.Entries.Count == 0);
                 return null;
             }
 
             var summary = RedPacketBackfill.BackfillDirectories(roots, merged);
-            var message = FormatBackfillMessage(parsed.Entries.Count, summary);
+            var folderLabel = Path.GetFileName(roots[0].TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            var message = FormatBackfillMessage(parsed.Entries.Count, summary, folderLabel);
             LastRedPacketBackfillStatus = message;
             ToastRequested?.Invoke(message, null, null, false);
             return summary;
@@ -1282,7 +1286,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             }
 
             var summary = RedPacketBackfill.BackfillDirectories([folderPath], data);
-            var message = FormatBackfillMessage(data.Entries.Count, summary);
+            var folderLabel = Path.GetFileName(folderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            var message = FormatBackfillMessage(data.Entries.Count, summary, folderLabel);
             LastRedPacketBackfillStatus = message;
             ToastRequested?.Invoke(message, null, null, false);
             return summary;
@@ -1305,13 +1310,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         ToastRequested?.Invoke(L10n.Text("已清空本地红包账单缓存"), null, null, false);
     }
 
-    private static string FormatBackfillMessage(int billRedPacketCount, RedPacketBackfillSummary summary)
+    private static string FormatBackfillMessage(int billRedPacketCount, RedPacketBackfillSummary summary, string? folderLabel)
     {
+        var label = string.IsNullOrWhiteSpace(folderLabel) ? L10n.Text("目标目录") : folderLabel;
         if (summary.MatchedMessages > 0)
-            return L10n.Format($"已匹配 {summary.MatchedMessages} 条红包金额，更新 {summary.UpdatedFiles} 篇笔记（账单共 {billRedPacketCount} 笔红包）。");
+            return L10n.Format($"已在「{label}」匹配 {summary.MatchedMessages} 条红包金额，更新 {summary.UpdatedFiles} 篇笔记（账单共 {billRedPacketCount} 笔红包）。");
         if (summary.AlreadyFilledMessages > 0)
-            return L10n.Format($"扫描 {summary.ScannedFiles} 篇笔记，{summary.AlreadyFilledMessages} 条红包已有金额，无需重复写入。");
-        return L10n.Format($"已导入 {billRedPacketCount} 笔红包账单；扫描 {summary.ScannedFiles} 篇笔记，暂未找到可匹配的新红包。");
+            return L10n.Format($"扫描「{label}」共 {summary.ScannedFiles} 篇笔记，{summary.AlreadyFilledMessages} 条红包已有金额，无需重复写入。");
+        return L10n.Format($"已导入 {billRedPacketCount} 笔红包账单；扫描「{label}」共 {summary.ScannedFiles} 篇笔记，暂未找到可匹配的新红包。");
     }
 
     private void SaveSettings() => _settingsStore.Save(_settings);
