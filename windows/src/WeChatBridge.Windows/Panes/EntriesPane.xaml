@@ -109,9 +109,9 @@
                 </Border>
             </StackPanel>
 
-            <!-- 沉淀到文件夹（默认优先展示，与 macOS 保持一致） -->
+            <!-- 导出 Markdown（排第 1 位，与 macOS 保持一致） -->
             <StackPanel Margin="0,24,0,0">
-                <TextBlock Style="{StaticResource SectionLabel}" Text="{loc:Loc Key='沉淀到文件夹'}" />
+                <TextBlock Style="{StaticResource SectionLabel}" Text="{loc:Loc Key='导出 Markdown'}" />
                 <Border Height="1" Background="{StaticResource StrokeColor}" Margin="0,8,0,10" />
                 <Border x:Name="FolderCard" Style="{StaticResource Card}">
                     <StackPanel>

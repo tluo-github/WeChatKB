@@ -849,5 +849,9 @@
   "导出根目录": "Export Folder",
   "尚未选择（推荐选「文档」文件夹）": "Not selected yet (Documents folder recommended)",
   "按聊天名归档为独立目录，含标准 Markdown 与 attachments（不保留原始 ZIP）。": "Archived in a folder per chat with standard Markdown and attachments (no raw ZIP kept).",
-  "已保存 {0} 篇笔记。": "Saved {0} note(s)."
+  "已保存 {0} 篇笔记。": "Saved {0} note(s).",
+  "导出 Markdown": "Export Markdown",
+  "Markdown 知识库": "Markdown Knowledge Base",
+  "知识库目录：{0}": "Knowledge base: {0}",
+  "尚未选择知识库目录": "No knowledge base folder selected"
 }
