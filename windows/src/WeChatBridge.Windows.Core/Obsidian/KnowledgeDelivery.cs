@@ -69,6 +69,23 @@ public static class KnowledgeDelivery
         string? chatName,
         string? sceneName,
         CancellationToken cancellationToken = default,
+        string? configDirectory = null) =>
+        DeliverDetailed(paths, vaultPath, subfolder, chatName, sceneName, cancellationToken, configDirectory)
+            .Select(n => n.MarkdownPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>一个文件归档后的结果：写入的笔记，以及这次新增的附件和消息。</summary>
+    public sealed record DeliveredNote(
+        string MarkdownPath,
+        IReadOnlyList<string> AddedAttachments,
+        IReadOnlyList<WeChatTranscriptRecord> FreshRecords);
+
+    public static List<DeliveredNote> DeliverDetailed(
+        IReadOnlyList<string> paths,
+        string vaultPath,
+        string subfolder,
+        string? chatName,
+        string? sceneName,
+        CancellationToken cancellationToken = default,
         string? configDirectory = null)
     {
         if (paths.Count == 0)
@@ -79,12 +96,12 @@ public static class KnowledgeDelivery
         var root = RootDirectory(vaultPath, subfolder);
         Directory.CreateDirectory(root);
 
-        var written = new List<string>();
-        var writtenSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var written = new List<DeliveredNote>();
 
         foreach (var path in paths)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var added = new List<string>();
             var data = File.ReadAllBytes(path);
             var isZip = string.Equals(Path.GetExtension(path), ".zip", StringComparison.OrdinalIgnoreCase);
 
@@ -95,9 +112,10 @@ public static class KnowledgeDelivery
                 {
                     transcript = WeChatNativeArchive.GetTranscript(data, cancellationToken);
                 }
-                catch
+                catch (WeChatReadException error)
                 {
-                    transcript = null;
+                    // 归档本身读不了：明确失败，不能写一篇空笔记冒充成功。
+                    throw new FailureException(FailureKind.UnreadableArchive, error);
                 }
             }
 
@@ -128,11 +146,11 @@ public static class KnowledgeDelivery
                             if (backfilled.MatchedCount > 0)
                                 WriteAtomic(preferred, backfilled.Markdown);
                         }
-                        if (writtenSet.Add(preferred)) written.Add(preferred);
+                        written.Add(new(preferred, [], []));
                         continue;
                     }
 
-                    var media = ExtractMedia(data, transcript, attachmentsDir, fresh, cancellationToken);
+                    var media = ExtractMedia(data, transcript, attachmentsDir, fresh, added, cancellationToken);
                     var merge = ObsidianNote.TryMerge(
                         existing, transcript, media,
                         archiveName: null, chatName, sceneName,
@@ -143,7 +161,7 @@ public static class KnowledgeDelivery
                             ? RedPacketBackfill.ApplyToMarkdown(mergedMarkdown!, billData, chatName).Markdown
                             : mergedMarkdown!;
                         WriteAtomic(preferred, output);
-                        if (writtenSet.Add(preferred)) written.Add(preferred);
+                        written.Add(new(preferred, added, fresh));
                         continue;
                     }
                 }
@@ -155,13 +173,14 @@ public static class KnowledgeDelivery
             {
                 // 与 macOS 一致：不再保留原始 ZIP，仅解包其中的图片、视频和文档到 attachments/。
                 savedStandaloneName = string.Empty;
-                extractedMedia = ExtractMedia(data, transcript, attachmentsDir, freshRecords: null, cancellationToken);
+                extractedMedia = ExtractMedia(data, transcript, attachmentsDir, freshRecords: null, added, cancellationToken);
             }
             else
             {
                 var saved = FolderDelivery.Save([path], attachmentsDir, cancellationToken).FirstOrDefault()
                     ?? throw new FailureException(FailureKind.UnreadableArchive);
                 savedStandaloneName = Path.GetFileName(saved);
+                added.Add(saved);
                 extractedMedia = new Dictionary<string, string>(StringComparer.Ordinal);
             }
 
@@ -179,7 +198,7 @@ public static class KnowledgeDelivery
 
             var note = UniquePath(chatDir, safeTitle + ".md");
             WriteAtomic(note, markdown);
-            if (writtenSet.Add(note)) written.Add(note);
+            written.Add(new(note, added, transcript?.Records ?? []));
         }
 
         return written;
@@ -195,18 +214,19 @@ public static class KnowledgeDelivery
 
     /// <summary>
     /// Media extracted into the chat's <c>attachments/</c> folder. When merging
-    /// incrementally, only attachments referenced by the new records are copied.
+    /// incrementally, attachments already saved with identical bytes are skipped,
+    /// matching macOS. Any failure propagates: once the note is written its
+    /// messages dedupe, so a swallowed error would lose the attachments for good.
     /// </summary>
     private static Dictionary<string, string> ExtractMedia(
         byte[] data,
         WeChatNativeArchive.Transcript? transcript,
         string attachmentsDir,
         IReadOnlyList<WeChatTranscriptRecord>? freshRecords,
+        List<string> added,
         CancellationToken cancellationToken)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (transcript is null)
-            return result;
         var staging = Path.Combine(
             Path.GetTempPath(),
             "wechatbridge-media-" + Guid.NewGuid().ToString("N"));
@@ -214,7 +234,7 @@ public static class KnowledgeDelivery
         {
             Directory.CreateDirectory(staging);
             var sources = WeChatNativeArchive.Extract(data, staging, cancellationToken)
-                .Where(name => !string.Equals(name, transcript.Path, StringComparison.Ordinal))
+                .Where(name => !string.Equals(name, transcript?.Path, StringComparison.Ordinal))
                 .Select(name => Path.Combine(staging, name.Replace('/', Path.DirectorySeparatorChar)))
                 .Where(path => !Directory.Exists(path) && File.Exists(path))
                 .ToList();
@@ -222,22 +242,31 @@ public static class KnowledgeDelivery
             if (freshRecords is not null)
             {
                 var combinedText = string.Join('\n', freshRecords.Select(r => r.Text));
-                sources = sources
-                    .Where(path => combinedText.Contains(Path.GetFileName(path), StringComparison.Ordinal))
-                    .ToList();
+                var pending = new List<string>();
+                foreach (var source in sources)
+                {
+                    var name = Path.GetFileName(source);
+                    var existingName = DisplayName.Sanitize(name);
+                    if (!HasSameContents(source, Path.Combine(attachmentsDir, existingName)))
+                        pending.Add(source);
+                    else if (combinedText.Contains(name, StringComparison.Ordinal))
+                        result[name] = existingName;
+                }
+                sources = pending;
             }
 
             if (sources.Count == 0)
                 return result;
 
             var saved = FolderDelivery.Save(sources, attachmentsDir, cancellationToken);
+            added.AddRange(saved);
             for (var index = 0; index < sources.Count && index < saved.Count; index++)
                 result[Path.GetFileName(sources[index])] = Path.GetFileName(saved[index]);
             return result;
         }
-        catch
+        catch (WeChatReadException error)
         {
-            return new Dictionary<string, string>(StringComparer.Ordinal);
+            throw new FailureException(FailureKind.UnreadableArchive, error);
         }
         finally
         {
@@ -251,6 +280,17 @@ public static class KnowledgeDelivery
                 // A leftover temp folder is debris, not a delivery failure.
             }
         }
+    }
+
+    private static bool HasSameContents(string source, string existing)
+    {
+        var info = new FileInfo(existing);
+        if (!info.Exists || info.Length != new FileInfo(source).Length)
+            return false;
+        using var left = File.OpenRead(source);
+        using var right = File.OpenRead(existing);
+        return System.Security.Cryptography.SHA256.HashData(left).AsSpan()
+            .SequenceEqual(System.Security.Cryptography.SHA256.HashData(right));
     }
 
     private static string UniquePath(string folder, string name)

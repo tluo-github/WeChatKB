@@ -27,6 +27,8 @@ public enum ShareAction
     DeepSeekHarness,
     Obsidian,
     Folder,
+    /// <summary>导出 Markdown 后经 <c>haiyin inbox</c> 交给海印，由海印选技能并开会话。</summary>
+    Haiyin,
     Collect,
     Clipboard,
     Custom,
@@ -42,7 +44,8 @@ public enum ShareAction
 public static class ShareActions
 {
     public static bool WritesClipboardOnReceipt(ShareAction entry, BatchIntent? intent)
-        => (intent?.Action ?? entry) != ShareAction.Collect;
+        // 导出 Markdown 和海印用的都是笔记，不把原始 ZIP 塞进用户的剪贴板。
+        => (intent?.Action ?? entry) is not (ShareAction.Collect or ShareAction.Folder or ShareAction.Haiyin);
     /// <summary>The string both platforms write into JSON.</summary>
     public static string RawValue(this ShareAction action) => action switch
     {
@@ -54,6 +57,7 @@ public static class ShareActions
         ShareAction.WeSight => "weSight",
         ShareAction.DeepSeekHarness => "deepSeekHarness",
         ShareAction.Folder => "folder",
+        ShareAction.Haiyin => "haiyin",
         ShareAction.Collect => "collect",
         ShareAction.Obsidian => "obsidian",
         ShareAction.Clipboard => "clipboard",
@@ -72,6 +76,7 @@ public static class ShareActions
         "weSight" => ShareAction.WeSight,
         "deepSeekHarness" => ShareAction.DeepSeekHarness,
         "folder" => ShareAction.Folder,
+        "haiyin" => ShareAction.Haiyin,
         "collect" => ShareAction.Collect,
         "obsidian" => ShareAction.Obsidian,
         "clipboard" => ShareAction.Clipboard,
@@ -98,6 +103,7 @@ public static class ShareActions
         ShareAction.WeSight => "Share.WeSight",
         ShareAction.DeepSeekHarness => "Share.DeepSeekHarness",
         ShareAction.Folder => "Share.Folder",
+        ShareAction.Haiyin => "Share.Haiyin",
         ShareAction.Collect => "Share.Collection",
         ShareAction.Obsidian => "Share.Obsidian",
         ShareAction.Clipboard => "Share.Clipboard",
@@ -124,6 +130,7 @@ public static class ShareActions
         ShareAction.WeSight => "WeSight",
         ShareAction.DeepSeekHarness => "DeepSeek Harness",
         ShareAction.Folder => L10n.Text("Markdown 知识库"),
+        ShareAction.Haiyin => L10n.Text("海印"),
         ShareAction.Collect => L10n.Text("微信流收集"),
         ShareAction.Obsidian => "Obsidian",
         ShareAction.Clipboard => L10n.Text("剪贴板"),
@@ -143,6 +150,7 @@ public static class ShareActions
         ShareAction.WeSight => L10n.Text("发给 WeSight"),
         ShareAction.DeepSeekHarness => L10n.Text("发给 DeepSeek Harness"),
         ShareAction.Folder => L10n.Text("导出 Markdown"),
+        ShareAction.Haiyin => L10n.Text("到海印处理"),
         ShareAction.Collect => L10n.Text("分批收集到微信流"),
         ShareAction.Obsidian => L10n.Text("沉淀到 Obsidian"),
         ShareAction.Clipboard => L10n.Text("复制到剪贴板"),
@@ -155,6 +163,7 @@ public static class ShareActions
     public static IReadOnlyList<ShareAction> All { get; } =
     [
         ShareAction.Folder,
+        ShareAction.Haiyin,
         ShareAction.Collect,
         ShareAction.Codex,
         ShareAction.Claude,

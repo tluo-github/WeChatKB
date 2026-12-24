@@ -2,7 +2,7 @@
   <img src="shared/Screenshots/app-icon-rounded.png" width="112" alt="WeChatKB app icon" />
   <h1>WeChatKB (微信流)</h1>
   <p>Export WeChat conversations to Markdown or hand them off to the AI CLI you already use.</p>
-  <p><a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.6"><strong>Download v1.0.6</strong></a> · <a href="README.md">简体中文</a> · <a href="README_JA.md">日本語</a></p>
+  <p><a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.1.1"><strong>Download v1.1.1</strong></a> · <a href="README.md">简体中文</a> · <a href="README_JA.md">日本語</a></p>
 </div>
 
 ## What you can do
@@ -37,10 +37,10 @@ The default export folder is `~/Documents/微信流/` (`~/Documents/WeChatKB/` u
 
 | Platform | Package |
 | --- | --- |
-| macOS 13+ on Apple Silicon | `WeChatKB-1.0.6-arm64.dmg` or `.zip` |
-| macOS 13+ on Intel | `WeChatKB-1.0.6-x86_64.dmg` or `.zip` |
-| Windows 10/11 x64 | `WeChatKB-1.0.6-win-x64.zip` |
+| macOS 13+ on Apple Silicon | `WeChatKB-1.1.1-arm64.dmg` or `.zip` |
+| macOS 13+ on Intel | `WeChatKB-1.1.1-x86_64.dmg` or `.zip` |
+| Windows 10/11 x64 | `WeChatKB-1.1.1-win-x64-Setup.exe` |
 
-The macOS packages are Developer ID signed and Apple notarized. On Windows, extract the portable ZIP to a fixed folder and run `WeChatBridge.Windows.exe`. To add a WeChat share entry, run the included `Register-ShareTarget.ps1` in PowerShell and follow its certificate and registration prompts. [Downloads and SHA-256 checksums](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.6)
+The macOS packages are Developer ID signed and Apple notarized. On Windows, run `Setup.exe`; it registers the WeChat share entry for you. The installer is self-signed, so it asks for administrator approval to import its certificate and Windows may warn about an unknown publisher. [Downloads and SHA-256 checksums](https://github.com/tluo-github/WeChatKB/releases/tag/v1.1.1)
 
 [Build instructions](README.md#从源码构建) · [MIT License](LICENSE) · [Upstream WeChatBridge](https://github.com/freestylefly/WeChatBridge)

@@ -195,6 +195,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private List<ReadyBatch> _batches = [];
     private DeliveryEngine? _delivery;
     private readonly Action<PastePayload>? _copyPayload;
+    private readonly Func<HaiyinHandoff, Task<HaiyinResult>> _submitHaiyin;
     private SceneService? _scenes;
     private CustomTargetService? _customTargets;
     private SkillService? _skills;
@@ -218,7 +219,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     public MainViewModel(InboxPaths paths, string? configDirectory = null, bool manageLogin = true,
         DeliveryEngine? delivery = null, SceneService? scenes = null, Action<PastePayload>? copyPayload = null,
-        Func<WindowsForwardTarget, bool>? isAppInstalled = null)
+        Func<WindowsForwardTarget, bool>? isAppInstalled = null,
+        Func<HaiyinHandoff, Task<HaiyinResult>>? submitHaiyin = null)
     {
         _paths = paths;
         _reader = new InboxReader(paths);
@@ -230,7 +232,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         _copyPayload = copyPayload;
         _scenes = scenes;
         _settings = _settingsStore.Load();
+        if (_settings.NormalizeDeliveryFolder())
+            SaveSettings();
         _isAppInstalled = isAppInstalled;
+        _submitHaiyin = submitHaiyin ?? HaiyinBridge.SubmitAsync;
         // Residency is the whole point of the background instance: reconcile
         // the stored preference with the Run key at every start so a fresh
         // install self-registers and a user deletion stays deleted.
@@ -558,6 +563,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 // needs a recorded outcome and the queue needs to move on.
                 InboxLogger.Write(_paths, L10n.Text("转发执行异常"), error);
                 Record(BatchOutcomeKind.Failed, batch.Id, error.Message);
+                ToastRequested?.Invoke(L10n.Format($"转发失败：{error.Message}"), null, null, true);
                 Reload();
             }
         }
@@ -738,7 +744,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         // Obsidian takes notes, not scenes — its decision is only the title
         // read that names the group, so the scene picker never pops for it.
-        var resolveScenes = action is not (ShareAction.Obsidian or ShareAction.Folder);
+        var resolveScenes = action is not (ShareAction.Obsidian or ShareAction.Folder or ShareAction.Haiyin);
 
         // The scene decision — pending shortcut → group binding → picker →
         // optional default. Null means the picker let the share expire; macOS
@@ -759,6 +765,31 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         if (choice.GroupName is not null || choice.Scene is not null)
             _reader.RecordContext(batch.Id, choice.GroupName, choice.Scene?.Id, choice.Scene?.Name);
 
+        if (action == ShareAction.Haiyin)
+        {
+            _reader.ClearSceneContext(batch.Id);
+            try
+            {
+                var paths = batch.Items.Select(i => i.FullPath).ToList();
+                if (await SendToHaiyin([(paths, choice.GroupName)]) is { } failure)
+                    Record(BatchOutcomeKind.Failed, batch.Id, failure, action.TargetDisplayName());
+                else
+                {
+                    Scenes.CompleteForward(choice);
+                    Record(BatchOutcomeKind.Delivered, batch.Id, null, action.TargetDisplayName());
+                }
+            }
+            catch (Exception error)
+            {
+                InboxLogger.Write(_paths, L10n.Text("交给海印失败"), error);
+                Record(BatchOutcomeKind.Failed, batch.Id, error.Message, action.TargetDisplayName());
+                ToastRequested?.Invoke(L10n.Format($"没能交给海印：{error.Message}"),
+                    L10n.Text("去入口页设置"), () => Navigate(AppTab.Entries), true);
+            }
+            Reload();
+            return;
+        }
+
         // Obsidian writes the note with the group name from the title read —
         // the front matter gets no scene, since Obsidian never picks one.
         if (action is ShareAction.Obsidian or ShareAction.Folder)
@@ -776,6 +807,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 try
                 {
                     var paths = batch.Items.Select(i => i.FullPath).ToList();
+                    if (action == ShareAction.Folder)
+                        FolderDelivery.EnsureFolder(vault);
                     var written = KnowledgeDelivery.Deliver(
                         paths, vault, action == ShareAction.Obsidian ? _settings.ObsidianSubfolder : _settings.DeliverySubfolder,
                         choice.GroupName, null, configDirectory: _configDirectory);
@@ -789,6 +822,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     DeliveryNotificationRequested?.Invoke(L10n.Format($"已沉淀到{destinationName}（{written.Distinct().Count()} 篇笔记）"),
                         action == ShareAction.Obsidian ? L10n.Text("打开笔记") : L10n.Text("查看文件"),
                         () => { if (action == ShareAction.Obsidian) OpenInObsidian(vault, written); else RevealFile(written[0]); });
+                }
+                catch (Exception error) when (action == ShareAction.Folder)
+                {
+                    // 不拿原始 ZIP 顶替 Markdown：说明原因，批次留在记录里可重新发送。
+                    InboxLogger.Write(_paths, L10n.Text("导出 Markdown 失败"), error);
+                    Record(BatchOutcomeKind.Failed, batch.Id, error.Message, destinationName);
+                    ToastRequested?.Invoke(L10n.Format($"导出 Markdown 失败：{error.Message}"),
+                        L10n.Text("去入口页设置"), () => Navigate(AppTab.Entries), true);
                 }
                 catch (KnowledgeDelivery.FailureException error)
                 {
@@ -843,6 +884,30 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             InboxLogger.Write(_paths, L10n.Text("投递引擎异常"), error);
         }
         Reload();
+    }
+
+    /// <summary>
+    /// 先导出到「导出 Markdown」的目录，再把长期路径交给海印。返回失败原因，成功为 null。
+    /// 海印没接住时笔记已经导出，提示里直接给出查看入口，不再塞 ZIP 到剪贴板。
+    /// </summary>
+    private async Task<string?> SendToHaiyin(IReadOnlyList<(IReadOnlyList<string> Paths, string? ChatName)> batches)
+    {
+        var root = _settings.DeliveryFolderPath;
+        if (string.IsNullOrWhiteSpace(root))
+            throw new InvalidOperationException(L10n.Text("请先在入口页设置归档文件夹。"));
+        var subfolder = _settings.DeliverySubfolder;
+        var handoffs = await Task.Run(() => HaiyinHandoff.Prepare(batches, root, subfolder, _configDirectory));
+        foreach (var handoff in handoffs)
+        {
+            var result = await _submitHaiyin(handoff);
+            if (result.Succeeded)
+                continue;
+            ToastRequested?.Invoke(
+                L10n.Format($"没能交给海印：{result.Message} 聊天已导出为 Markdown。"),
+                L10n.Text("查看文件"), () => RevealFile(handoff.MarkdownPath), true);
+            return result.Message ?? L10n.Text("交给海印失败");
+        }
+        return null;
     }
 
     /// <summary>
@@ -931,7 +996,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         var builtIns = new[]
         {
-            ShareAction.Folder, ShareAction.Codex, ShareAction.Claude, ShareAction.Doubao, ShareAction.Qwen,
+            ShareAction.Folder, ShareAction.Haiyin, ShareAction.Codex, ShareAction.Claude, ShareAction.Doubao, ShareAction.Qwen,
             ShareAction.WorkBuddy, ShareAction.WeSight, ShareAction.DeepSeekHarness, ShareAction.Obsidian,
         }.Select(a => new ForwardDestination { Action = a });
         return builtIns
@@ -1113,7 +1178,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 DetailIsWarning = EntryDetailIsWarning(action, targets),
                 ConfigureTitle = action switch
                 {
-                    ShareAction.Obsidian or ShareAction.Folder => L10n.Text("设置…"),
+                    ShareAction.Obsidian or ShareAction.Folder or ShareAction.Haiyin => L10n.Text("设置…"),
                     ShareAction.Custom => L10n.Text("管理…"),
                     _ => null,
                 },
@@ -1129,6 +1194,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         ShareAction.Obsidian => string.IsNullOrEmpty(_settings.ObsidianVaultPath),
         ShareAction.Folder => string.IsNullOrEmpty(_settings.DeliveryFolderPath),
+        ShareAction.Haiyin => string.IsNullOrEmpty(_settings.DeliveryFolderPath) || !HaiyinBridge.IsInstalled,
         ShareAction.Custom => targets.Count == 0,
         _ => false,
     };

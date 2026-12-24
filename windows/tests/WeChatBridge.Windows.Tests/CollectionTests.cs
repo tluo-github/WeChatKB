@@ -10,6 +10,8 @@ public sealed class CollectionTests
     [Theory]
     [InlineData(ShareAction.Hub, ShareAction.Collect, false)]
     [InlineData(ShareAction.Collect, ShareAction.Collect, false)]
+    [InlineData(ShareAction.Hub, ShareAction.Folder, false)]
+    [InlineData(ShareAction.Hub, ShareAction.Haiyin, false)]
     [InlineData(ShareAction.Hub, ShareAction.Clipboard, true)]
     [InlineData(ShareAction.Hub, ShareAction.Codex, true)]
     public void ClipboardReceiptPolicyUsesFinalChoice(ShareAction entry, ShareAction picked, bool writes)
@@ -335,7 +337,7 @@ public sealed class CollectionTests
     [Fact]
     public void AllMacOSShareActionsRoundTripIncludingNewDestinations()
     {
-        Assert.Equal(12, ShareActions.All.Count);
+        Assert.Equal(13, ShareActions.All.Count);
         Assert.Equal(ShareAction.Folder, ShareActions.All[0]);
         foreach (var action in ShareActions.All)
             Assert.Equal(action, JsonSerializer.Deserialize<ShareAction>(JsonSerializer.Serialize(action, BatchManifest.JsonOptions), BatchManifest.JsonOptions));

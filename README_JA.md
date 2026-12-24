@@ -2,7 +2,7 @@
   <img src="shared/Screenshots/app-icon-rounded.png" width="112" alt="WeChatKB のアプリアイコン" />
   <h1>WeChatKB（微信流）</h1>
   <p>WeChat のチャットを Markdown に書き出し、普段使っている AI CLI に渡せます。</p>
-  <p><a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.6"><strong>v1.0.6 をダウンロード</strong></a> · <a href="README.md">简体中文</a> · <a href="README_EN.md">English</a></p>
+  <p><a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.1.1"><strong>v1.1.1 をダウンロード</strong></a> · <a href="README.md">简体中文</a> · <a href="README_EN.md">English</a></p>
 </div>
 
 ## 主な機能
@@ -37,10 +37,10 @@ WeChatKB は、ユーザーが共有した会話を受け取ります。Markdown
 
 | プラットフォーム | パッケージ |
 | --- | --- |
-| macOS 13 以降、Apple Silicon | `WeChatKB-1.0.6-arm64.dmg` または `.zip` |
-| macOS 13 以降、Intel | `WeChatKB-1.0.6-x86_64.dmg` または `.zip` |
-| Windows 10/11 x64 | `WeChatKB-1.0.6-win-x64.zip` |
+| macOS 13 以降、Apple Silicon | `WeChatKB-1.1.1-arm64.dmg` または `.zip` |
+| macOS 13 以降、Intel | `WeChatKB-1.1.1-x86_64.dmg` または `.zip` |
+| Windows 10/11 x64 | `WeChatKB-1.1.1-win-x64-Setup.exe` |
 
-macOS 版は Developer ID で署名され、Apple の公証を受けています。Windows 版は ZIP を固定フォルダーに展開して `WeChatBridge.Windows.exe` を起動します。WeChat の共有メニューを使う場合は、付属の `Register-ShareTarget.ps1` を PowerShell で実行し、証明書と共有先の登録手順に従ってください。 [ダウンロードと SHA-256 チェックサム](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.6)
+macOS 版は Developer ID で署名され、Apple の公証を受けています。Windows 版は `Setup.exe` を実行すると、WeChat の共有メニューへの登録まで自動で行われます。自己署名のため、証明書の取り込みに管理者の承認が必要で、発行元不明の警告が表示されることがあります。 [ダウンロードと SHA-256 チェックサム](https://github.com/tluo-github/WeChatKB/releases/tag/v1.1.1)
 
 [ビルド手順](README.md#从源码构建) · [MIT ライセンス](LICENSE) · [元のプロジェクト WeChatBridge](https://github.com/freestylefly/WeChatBridge)

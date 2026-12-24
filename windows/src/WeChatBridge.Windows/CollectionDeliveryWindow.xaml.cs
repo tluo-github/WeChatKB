@@ -14,7 +14,7 @@ public partial class CollectionDeliveryWindow : Window
         public string Title => Action switch
         {
             ShareAction.Clipboard => L10n.Text("复制文件"),
-            ShareAction.Folder => L10n.Text("保存到文件夹"),
+            ShareAction.Folder => L10n.Text("导出 Markdown"),
             _ => Target?.DisplayName ?? Action.TargetDisplayName(),
         };
         public string Key => Target?.BundleIdentifier ?? Action.RawValue();
@@ -28,7 +28,8 @@ public partial class CollectionDeliveryWindow : Window
         public string Detail => L10n.Text(Action switch
         {
             ShareAction.Clipboard => "复制原始文件，稍后手动粘贴",
-            ShareAction.Folder => "保留原始 ZIP，保存到你选择的文件夹",
+            ShareAction.Folder => "按聊天整理为 Markdown 和附件，不含 ZIP",
+            ShareAction.Haiyin => "导出 Markdown 后交给海印，在海印里选技能和 AI。",
             ShareAction.Obsidian => "整理为笔记，写入已配置的知识库",
             _ => "打开应用并附加原始文件",
         });
@@ -107,7 +108,7 @@ public partial class CollectionDeliveryWindow : Window
         Error.Text = "";
         var target = Targets.SelectedItem as TargetOption;
         var agent = target is null ? null : AgentIds.Matching(target.Action) ?? AgentIds.MatchingBundleId(target.Target?.BundleIdentifier);
-        var enabled = target is not null && target.Action is not (ShareAction.Clipboard or ShareAction.Folder or ShareAction.Obsidian);
+        var enabled = target is not null && target.Action is not (ShareAction.Clipboard or ShareAction.Folder or ShareAction.Haiyin or ShareAction.Obsidian);
         var scenes = new List<SceneOption> { new(null) };
         if (enabled) scenes.AddRange(_model.Scenes.LoadSettings().EnabledScenes
             .Where(s => agent is null || s.CompatibleAgents.Contains(agent.Value)).Select(s => new SceneOption(s)));
@@ -117,7 +118,8 @@ public partial class CollectionDeliveryWindow : Window
         DestinationHint.Text = L10n.Text(target?.Action switch
         {
             ShareAction.Clipboard => "复制后，前往目标应用手动粘贴文件。",
-            ShareAction.Folder => "下一步选择文件夹，原始 ZIP 将完整保存。",
+            ShareAction.Folder => "下一步选择文件夹，每个聊天导出为 Markdown 和附件。",
+            ShareAction.Haiyin => "导出 Markdown 后交给海印，在海印里选技能和 AI。",
             ShareAction.Obsidian => "聊天记录将整理成笔记，原始 ZIP 仍会保留。",
             _ => "附加到应用后，请在目标应用确认附件。",
         });
@@ -133,7 +135,8 @@ public partial class CollectionDeliveryWindow : Window
         Confirm.Content = target?.Action switch
         {
             ShareAction.Clipboard => L10n.Format($"复制 {_batches.Sum(b => b.Items.Count)} 个文件"),
-            ShareAction.Folder => L10n.Format($"保存 {_batches.Sum(b => b.Items.Count)} 个文件"),
+            ShareAction.Folder => L10n.Text("导出 Markdown"),
+            ShareAction.Haiyin => L10n.Text("到海印处理"),
             null => L10n.Text("请选择交付目标"),
             _ => L10n.Format($"附加到 {target.Title}"),
         };
@@ -169,14 +172,14 @@ public partial class CollectionDeliveryWindow : Window
         Confirm.IsEnabled = Targets.IsEnabled = Scenes.IsEnabled = false;
         try
         {
-            if (target.Action is not (ShareAction.Clipboard or ShareAction.Folder or ShareAction.Obsidian))
+            if (target.Action is not (ShareAction.Clipboard or ShareAction.Folder or ShareAction.Haiyin or ShareAction.Obsidian))
             {
                 var pending = _model.ResolveCollectionTarget(_batches[0], target.Action, target.Target);
                 if (pending is null || await pending is null)
                     throw new InvalidOperationException(L10n.Format($"这台电脑上没有找到 {target.Title}，请选择其他目标。"));
             }
             if (_completion.Task.IsCompleted) return;
-            var scene = target.Action is ShareAction.Clipboard or ShareAction.Folder or ShareAction.Obsidian
+            var scene = target.Action is ShareAction.Clipboard or ShareAction.Folder or ShareAction.Haiyin or ShareAction.Obsidian
                 ? null : (Scenes.SelectedItem as SceneOption)?.Scene;
             _model.RememberCollectionChoice(target.Action, target.Target, scene);
             _completion.TrySetResult(new(target.Action, target.Target, scene, folder));

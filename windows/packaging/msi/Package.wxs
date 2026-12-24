@@ -19,6 +19,11 @@
                   DowngradeErrorMessage="已安装更新版本的微信流。" />
     <MediaTemplate EmbedCab="yes" />
 
+    <!-- 总是写入本包的全部文件。默认规则会因旧版自带的运行库版本更高而跳过它们，
+         随后卸载旧版又把它们删掉，装完就缺文件（1.1.1 升 1.1.2 时实际发生）。
+         必须用 SetProperty：Burn 会在命令行传 REINSTALLMODE=muso，覆盖普通 Property。 -->
+    <SetProperty Id="REINSTALLMODE" Value="amus" Before="CostInitialize" Sequence="execute" />
+
     <!-- 禁止无意义的 Restart Manager 弹窗；真正关闭旧进程在 Before="InstallValidate" 的 immediate 动作里完成。 -->
     <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
     <Property Id="REBOOT" Value="ReallySuppress" />

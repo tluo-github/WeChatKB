@@ -1,3 +1,4 @@
+using System.IO;
 using WeChatBridge.Windows.Core;
 
 namespace WeChatBridge.Windows;
@@ -53,6 +54,29 @@ public sealed class AppSettings
     /// is consumed and forwarded in under a second.
     /// </summary>
     public bool LaunchAtLogin { get; set; } = true;
+
+    /// <summary>
+    /// 用户常直接选中「文档\微信流」，再拼上默认子文件夹就成了「微信流\微信流」。
+    /// 选中的目录末尾已是子文件夹时退回上一级，让实际导出位置就是用户选的那个目录；
+    /// 已经存在的双层目录保持原样，避免把同一个聊天拆到两处。返回是否有改动。
+    /// </summary>
+    public bool NormalizeDeliveryFolder()
+    {
+        if (string.IsNullOrWhiteSpace(DeliveryFolderPath))
+            return false;
+        var sub = DisplayName.SubfolderPath(DeliverySubfolder);
+        var path = Path.TrimEndingDirectorySeparator(DeliveryFolderPath);
+        if (sub.Length == 0
+            || !path.EndsWith(Path.DirectorySeparatorChar + sub, StringComparison.OrdinalIgnoreCase)
+            || Directory.Exists(Path.Combine(path, sub)))
+            return false;
+        // 保留末尾分隔符再修剪，「D:\微信流」才会退回「D:\」而不是「D:」。
+        var parent = path[..^sub.Length];
+        if (parent.Length < (Path.GetPathRoot(path)?.Length ?? 0))
+            return false;
+        DeliveryFolderPath = Path.TrimEndingDirectorySeparator(parent);
+        return true;
+    }
 
     public bool IsEntryEnabled(ShareAction action) =>
         !DisabledEntries.Contains(action.RawValue());

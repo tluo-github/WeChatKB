@@ -41,6 +41,7 @@ public static class AppLogos
     public static string? PathFor(ShareAction action) =>
         action == ShareAction.Obsidian
             ? Existing("05-obsidian.png")
+            : action == ShareAction.Haiyin ? Existing("08-haiyin.png")
             : AgentIds.Matching(action) is { } agent ? PathFor(agent) : null;
 
     /// <summary>Loose lookup by target display name for custom targets.</summary>

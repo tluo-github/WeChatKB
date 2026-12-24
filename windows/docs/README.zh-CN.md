@@ -1,18 +1,25 @@
-# 微信流 Windows PoC
+# 微信流 Windows 版
 
-这是与 macOS 版本共仓库维护的 Windows 迁移起点。
-
-第一阶段只验证：
+与 macOS 版共仓库维护的正式 Windows 客户端（.NET 10 / WPF）。主链路：
 
 ```text
-微信 Windows → Share Target → ZIP → Inbox → FileDropList → 最小 WPF 主程序
+微信 Windows → Share Target → Inbox（原子提交） → 主程序 → 导出 Markdown / 粘贴到目标应用
 ```
 
-当前不包含自动粘贴、OCR、Agent 适配、Obsidian、技能管理或正式发布。
+导出 Markdown 写入 `<导出根目录>\<子文件夹>\<聊天名>\`，含 `<聊天名>.md` 与 `attachments/`，不含 ZIP。
+根目录不存在时自动创建；归档或附件读取失败时整次导出报错，不写半成品笔记，可在「记录」里重新发送。
+微信原始 ZIP 只暂存在 Inbox，按记录保留时间清理。安装包构建见 `windows/packaging/README.md`。
+
+## 到海印处理
+
+`HaiyinBridge.cs` 先照常导出 Markdown，再调用 `%USERPROFILE%\.haiyin\bin\haiyin.exe inbox`，传入笔记、本次新增附件和 `--meta`（时间范围、发送人、消息数）；技能、AI 和账号都在海印的收件窗里选。
+每个聊天一单，最多等 15 秒，不自动重试。失败时笔记已经导出，提示里可直接查看，不往剪贴板放 ZIP。
+本机没有海印时，转发选择器不显示此入口。海印按已交付的消息头条数算增量，因此新消息只能在笔记末尾追加，消息头保持 `**发送人** · yyyy-MM-dd HH:mm`。
 
 ## 本地构建
 
 ```powershell
+# 用户级安装的 SDK 在 $env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe
 $dotnet = 'C:\Program Files\dotnet\dotnet.exe'
 & $dotnet restore windows\WeChatBridge.Windows.sln
 & $dotnet build windows\WeChatBridge.Windows.sln -c Release

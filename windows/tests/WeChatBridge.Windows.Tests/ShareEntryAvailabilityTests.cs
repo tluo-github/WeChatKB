@@ -14,6 +14,7 @@ public sealed class ShareEntryAvailabilityTests
     [InlineData(ShareAction.WeSight)]
     [InlineData(ShareAction.DeepSeekHarness)]
     [InlineData(ShareAction.Obsidian)]
+    [InlineData(ShareAction.Haiyin)]
     public void AppEntryRequiresFreshInstallationEvidence(ShareAction action)
     {
         Assert.False(ShareEntryAvailability.CanEnable(action, [], _ => false));

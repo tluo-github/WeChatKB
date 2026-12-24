@@ -79,6 +79,15 @@ try {
         }
     }
 
+    # The identity probe below loads only a few assemblies, so compare the whole payload:
+    # a file dropped during an upgrade must fail the install, not the first share.
+    $payloadList = Join-Path $InstallRoot 'payload-files.txt'
+    if (-not (Test-Path -LiteralPath $payloadList -PathType Leaf)) { throw 'The payload file list is missing.' }
+    $missing = @(Get-Content -LiteralPath $payloadList -Encoding UTF8 | Where-Object {
+        $_ -and -not (Test-Path -LiteralPath (Join-Path $InstallRoot $_) -PathType Leaf)
+    })
+    if ($missing.Count -gt 0) { throw "Installed files are missing: $($missing -join ', ')" }
+
     Get-Process -Name 'WeChatBridge.ShareTarget', 'WeChatBridge.Windows' -ErrorAction SilentlyContinue |
         Stop-Process -Force -ErrorAction SilentlyContinue
 

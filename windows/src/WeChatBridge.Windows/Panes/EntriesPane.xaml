@@ -127,8 +127,8 @@
                                 <TextBlock Margin="0,3,0,0" FontSize="12"
                                            TextTrimming="CharacterEllipsis"
                                            Foreground="{StaticResource InkSecondaryColor}"
-                                           ToolTip="{Binding DeliveryEffectivePathPreview}"
-                                           Text="{Binding DeliveryEffectivePathPreview}" />
+                                           ToolTip="{Binding DeliveryRootPreview}"
+                                           Text="{Binding DeliveryRootPreview}" />
                             </StackPanel>
                             <Button Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0"
                                     Style="{StaticResource SettingsButton}" Padding="10,3"
@@ -152,6 +152,10 @@
                                 <TextBlock Margin="0,3,0,0" FontSize="12" TextWrapping="Wrap"
                                            Foreground="{StaticResource InkSecondaryColor}"
                                            Text="{loc:Loc Key='按聊天名归档为独立目录，含标准 Markdown 与 attachments（不保留原始 ZIP）。'}" />
+                                <TextBlock Margin="0,3,0,0" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{StaticResource InkSecondaryColor}"
+                                           Visibility="{Binding DeliveryEffectivePathPreview, Converter={StaticResource StringToVisibility}}"
+                                           Text="{Binding DeliveryEffectivePathPreview}" />
                             </StackPanel>
                             <TextBox Grid.Column="1" VerticalAlignment="Center" Width="220"
                                      Style="{StaticResource MacField}" Margin="12,0,0,0"

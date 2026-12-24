@@ -54,8 +54,10 @@ public sealed partial class MainViewModel
         set
         {
             _settings.DeliveryFolderPath = value;
+            _settings.NormalizeDeliveryFolder();
             SaveSettings();
             OnPropertyChanged();
+            OnPropertyChanged(nameof(DeliveryRootPreview));
             OnPropertyChanged(nameof(DeliveryEffectivePathPreview));
             RebuildEntries();
         }
@@ -68,13 +70,19 @@ public sealed partial class MainViewModel
             _settings.DeliverySubfolder = value;
             SaveSettings();
             OnPropertyChanged();
+            OnPropertyChanged(nameof(DeliveryRootPreview));
             OnPropertyChanged(nameof(DeliveryEffectivePathPreview));
         }
     }
-    public string DeliveryEffectivePathPreview =>
+    /// <summary>只显示所选根目录；拼上子文件夹的完整路径单独显示，免得看起来像多了一层。</summary>
+    public string DeliveryRootPreview =>
         string.IsNullOrWhiteSpace(_settings.DeliveryFolderPath)
             ? L10n.Text("尚未选择（推荐选「文档」文件夹）")
-            : KnowledgeDelivery.RootDirectory(_settings.DeliveryFolderPath, _settings.DeliverySubfolder);
+            : _settings.DeliveryFolderPath;
+    public string DeliveryEffectivePathPreview =>
+        string.IsNullOrWhiteSpace(_settings.DeliveryFolderPath)
+            ? ""
+            : L10n.Format($"最终保存到：{KnowledgeDelivery.RootDirectory(_settings.DeliveryFolderPath, _settings.DeliverySubfolder)}");
     public int LanguageIndex
     {
         get => _settings.Language switch { "zh-Hans" => 1, "en" => 2, _ => 0 };
@@ -169,7 +177,7 @@ public sealed partial class MainViewModel
     {
         if (action is ShareAction.Collect or ShareAction.Hub) throw new InvalidOperationException(L10n.Text("请选择交付目标。"));
         if (!_settings.IsEntryEnabled(action)) throw new InvalidOperationException(L10n.Text("该交付入口已停用。"));
-        if (action is ShareAction.Clipboard or ShareAction.Folder or ShareAction.Obsidian) selectedScene = null;
+        if (action is ShareAction.Clipboard or ShareAction.Folder or ShareAction.Haiyin or ShareAction.Obsidian) selectedScene = null;
         if (selectedScene is { } selected && (!selected.Enabled ||
             (AgentIds.Matching(action) ?? AgentIds.MatchingBundleId(target?.BundleIdentifier)) is { } validationAgent && !selected.CompatibleAgents.Contains(validationAgent)))
             throw new InvalidOperationException(L10n.Text("该场景不适用于所选目标。"));
@@ -186,7 +194,7 @@ public sealed partial class MainViewModel
             try
             {
                 try { await previous; } catch { }
-                if (action is not (ShareAction.Clipboard or ShareAction.Folder or ShareAction.Obsidian)
+                if (action is not (ShareAction.Clipboard or ShareAction.Folder or ShareAction.Haiyin or ShareAction.Obsidian)
                     && DateTimeOffset.UtcNow - requestedAt > BatchIntent.FreshnessWindow)
                     throw new InvalidOperationException(L10n.Text("交付等待过久，请重新确认目标后重试。"));
                 // Confirmation already chose the scene. Never invoke the single-share picker here.
@@ -199,11 +207,27 @@ public sealed partial class MainViewModel
                 if (action == ShareAction.Folder)
                 {
                     var root = folderPath ?? _settings.DeliveryFolderPath;
-                    if (string.IsNullOrWhiteSpace(root)) throw new InvalidOperationException(L10n.Text("请选择保存原始文件的文件夹。"));
-                    var saved = await Task.Run(() => FolderDelivery.Save(aggregate.Items.Select(i => i.FullPath).ToList(), root));
+                    if (string.IsNullOrWhiteSpace(root)) throw new InvalidOperationException(L10n.Text("请选择导出 Markdown 的文件夹。"));
+                    // 沿用已设置的根目录时带上子文件夹，与单次导出落在同一处；临时另选的目录按所选写入。
+                    var subfolder = string.Equals(root, _settings.DeliveryFolderPath, StringComparison.OrdinalIgnoreCase)
+                        ? _settings.DeliverySubfolder : "";
+                    var notes = await Task.Run(() =>
+                    {
+                        FolderDelivery.EnsureFolder(root);
+                        return batches.SelectMany(batch => KnowledgeDelivery.Deliver(
+                            batch.Items.Select(i => i.FullPath).ToList(), root, subfolder,
+                            batch.ChatName, null, configDirectory: _configDirectory)).ToList();
+                    });
                     succeeded = true;
-                    detail = L10n.Format($"已保存 {saved.Count} 个原始文件到文件夹。");
-                    DeliveryNotificationRequested?.Invoke(detail, L10n.Text("查看文件"), () => RevealFile(saved[0]));
+                    detail = L10n.Format($"已保存 {notes.Distinct().Count()} 篇笔记。");
+                    DeliveryNotificationRequested?.Invoke(detail, L10n.Text("查看文件"), () => RevealFile(notes[0]));
+                }
+                else if (action == ShareAction.Haiyin)
+                {
+                    var failure = await SendToHaiyin(batches
+                        .Select(b => ((IReadOnlyList<string>)b.Items.Select(i => i.FullPath).ToList(), b.ChatName)).ToList());
+                    succeeded = failure is null;
+                    detail = failure ?? L10n.Text("已交给海印，请在海印里选择技能和 AI。");
                 }
                 else if (action == ShareAction.Obsidian)
                 {

@@ -4,7 +4,7 @@
   <p><strong>把微信聊天记录导出成 Markdown，或交给你正在用的 AI CLI</strong></p>
   <p>在微信里多选消息并合并转发。微信流会按聊天名归档，保留图片和附件，也能把 Markdown 路径和场景提示词送到 Codex、Claude Code 或 agy 所在的终端。</p>
   <p>
-    <a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.6"><strong>下载 v1.0.6</strong></a> ·
+    <a href="https://github.com/tluo-github/WeChatKB/releases/tag/v1.1.1"><strong>下载 v1.1.1</strong></a> ·
     <a href="#界面预览">界面预览</a> ·
     <a href="#导出目录结构">目录结构</a> ·
     <a href="README_EN.md">English</a> ·
@@ -14,11 +14,16 @@
 
 ## 三步开始
 
-1. 在 [GitHub Releases](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.6) 下载对应架构的 DMG，把「微信流」拖入「应用程序」。
+1. 在 [GitHub Releases](https://github.com/tluo-github/WeChatKB/releases/tag/v1.1.1) 下载对应架构的 DMG，把「微信流」拖入「应用程序」。
 2. 打开微信流，在「设置 → 入口」启用需要的入口，例如「导出 Markdown」或「发给 Codex」。
 3. 在 macOS 微信（4.1.13 或以上）中多选消息 →「合并转发」→「转发到其他应用」，选择你刚启用的入口。
 
 一次选不完时，用「分批收集到微信流」分批添加，每批最多 100 条。收齐后可以一次合并、去重，再导出 Markdown 或发给 CLI。
+
+## v1.1.1 更新
+
+- **补全红包金额**：导入微信支付账单（`.xlsx` / `.csv`），自动补全 Markdown 里 `[微信红包]` 的金额，全程在本机处理。
+- **Windows 改用安装包**：下载 `Setup.exe` 安装即可，自动注册微信分享入口；界面与 macOS 对齐，并修复了覆盖安装提示重启、升级后分享入口丢失的问题。
 
 ## v1.0.6 更新
 
@@ -84,13 +89,13 @@ Markdown 用相对路径引用附件，可以把整份目录搬到其他 Markdow
 
 ## 下载与安装
 
-| 平台 | v1.0.6 安装包 |
+| 平台 | v1.1.1 安装包 |
 | --- | --- |
-| **macOS 13+ · Apple Silicon（M 系列）** | `WeChatKB-1.0.6-arm64.dmg` 或 `.zip` |
-| **macOS 13+ · Intel** | `WeChatKB-1.0.6-x86_64.dmg` 或 `.zip` |
-| **Windows 10/11 · x64** | `WeChatKB-1.0.6-win-x64.zip` |
+| **macOS 13+ · Apple Silicon（M 系列）** | `WeChatKB-1.1.1-arm64.dmg` 或 `.zip` |
+| **macOS 13+ · Intel** | `WeChatKB-1.1.1-x86_64.dmg` 或 `.zip` |
+| **Windows 10/11 · x64** | `WeChatKB-1.1.1-win-x64-Setup.exe` |
 
-macOS 安装包使用 Developer ID 签名并通过 Apple 公证。Windows 便携包解压后运行 `WeChatBridge.Windows.exe`。需要微信分享入口时，在固定解压目录用 PowerShell 运行 `Register-ShareTarget.ps1`，按提示导入随包附带的证书并完成注册。[下载及 SHA-256 校验文件](https://github.com/tluo-github/WeChatKB/releases/tag/v1.0.6)
+macOS 安装包使用 Developer ID 签名并通过 Apple 公证。Windows 直接运行 `Setup.exe`，会自动注册微信分享入口；安装包为自签名，安装时需要管理员同意导入随附证书，系统可能提示发布者未知。[下载及 SHA-256 校验文件](https://github.com/tluo-github/WeChatKB/releases/tag/v1.1.1)
 
 ## 从源码构建
 

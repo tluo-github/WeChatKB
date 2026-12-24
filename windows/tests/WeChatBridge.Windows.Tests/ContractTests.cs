@@ -16,7 +16,7 @@ public sealed class ContractTests
             (ShareAction.Doubao, "doubao"), (ShareAction.Qwen, "qwen"),
             (ShareAction.WorkBuddy, "workBuddy"), (ShareAction.WeSight, "weSight"),
             (ShareAction.Obsidian, "obsidian"), (ShareAction.Clipboard, "clipboard"),
-            (ShareAction.Custom, "custom"),
+            (ShareAction.Custom, "custom"), (ShareAction.Haiyin, "haiyin"),
         };
         foreach (var (action, raw) in cases)
             Assert.Equal($"\"{raw}\"", JsonSerializer.Serialize(action, Json));

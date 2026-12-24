@@ -34,6 +34,25 @@ public static class FolderDelivery
         };
     }
 
+    /// <summary>
+    /// 导出根目录不存在时直接建好（被删除或尚未创建都属正常情况）；
+    /// 盘符不存在、无权限等建不出来的情况统一报 <see cref="FailureKind.InvalidFolder"/>。
+    /// </summary>
+    public static void EnsureFolder(string folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+            throw new FailureException(FailureKind.InvalidFolder);
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException
+            or System.Security.SecurityException or ArgumentException or NotSupportedException)
+        {
+            throw new FailureException(FailureKind.InvalidFolder, error);
+        }
+    }
+
     public static void ValidateFolder(string folder)
     {
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))

@@ -69,7 +69,7 @@ public partial class EntriesPane : UserControl
     {
         if ((sender as FrameworkElement)?.DataContext is not EntryRow row)
             return;
-        (row.Action == ShareAction.Obsidian ? ObsidianCard : row.Action == ShareAction.Folder ? FolderCard : CustomCard).BringIntoView();
+        (row.Action == ShareAction.Obsidian ? ObsidianCard : row.Action is ShareAction.Folder or ShareAction.Haiyin ? FolderCard : CustomCard).BringIntoView();
     }
 
     private void ChooseDeliveryFolder_Click(object sender, RoutedEventArgs e)
@@ -91,10 +91,18 @@ public partial class EntriesPane : UserControl
 
     private void RevealDeliveryFolder_Click(object sender, RoutedEventArgs e)
     {
-        if (Model?.DeliveryFolderPath is not { Length: > 0 } basePath || !Directory.Exists(basePath))
+        if (Model?.DeliveryFolderPath is not { Length: > 0 } basePath)
             return;
-        var effective = KnowledgeDelivery.RootDirectory(basePath, Model.DeliverySubfolder);
-        var path = Directory.Exists(effective) ? effective : basePath;
+        var path = KnowledgeDelivery.RootDirectory(basePath, Model.DeliverySubfolder);
+        try
+        {
+            FolderDelivery.EnsureFolder(path);
+        }
+        catch (FolderDelivery.FailureException error)
+        {
+            Model.ShowToast(error.Message, warning: true);
+            return;
+        }
         try
         {
             Process.Start(new ProcessStartInfo

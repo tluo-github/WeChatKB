@@ -185,7 +185,7 @@ public sealed class ForwardingTests
     }
 
     [Fact]
-    public async Task CollectionFolderDeliverySavesOnlyOriginalsAndMissingFolderIsRetryable()
+    public async Task CollectionFolderDeliveryExportsMarkdownWithoutZipAndUnsetFolderIsRetryable()
     {
         using var fixture = new TempInbox();
         var reader = new InboxReader(fixture.Paths, InboxReader.Removal.Delete);
@@ -200,15 +200,148 @@ public sealed class ForwardingTests
         Assert.Equal(CollectionStatus.Retry, model.Collections.Ledger.Editable(group).Status);
         Assert.All(new[] { first, second }, batch => Assert.True(File.Exists(batch.Items[0].FullPath)));
         var notes = Path.Combine(fixture.Root, "notes");
-        Directory.CreateDirectory(notes);
         model.DeliveryFolderPath = notes;
         model.DeliverySubfolder = "项目/周报";
         await model.DeliverCollection(group, ShareAction.Folder, null);
-        Assert.Empty(Directory.GetFiles(notes, "*.md", SearchOption.AllDirectories));
-        var saved = Directory.GetFiles(notes, "*.zip");
-        Assert.Equal(2, saved.Length);
-        Assert.Equal(File.ReadAllBytes(first.Items[0].FullPath), File.ReadAllBytes(Path.Combine(notes, "one.zip")));
-        Assert.Equal(File.ReadAllBytes(second.Items[0].FullPath), File.ReadAllBytes(Path.Combine(notes, "two.zip")));
+        Assert.Empty(Directory.GetFiles(notes, "*.zip", SearchOption.AllDirectories));
+        Assert.True(File.Exists(Path.Combine(notes, "项目", "周报", "甲群", "甲群.md")));
+        Assert.True(File.Exists(Path.Combine(notes, "项目", "周报", "乙群", "乙群.md")));
         Assert.Equal(CollectionStatus.Delivered, model.Collections.Ledger.Editable(group).Status);
+        // 临时另选的目录按所选写入，不再叠加子文件夹。
+        var other = Path.Combine(fixture.Root, "other");
+        await model.DeliverCollection(group, ShareAction.Folder, null, folderPath: other);
+        Assert.True(File.Exists(Path.Combine(other, "甲群", "甲群.md")));
+    }
+
+    [Fact]
+    public async Task MarkdownExportRecreatesMissingFolderWithoutDoubledSubfolderOrZip()
+    {
+        using var fixture = new TempInbox();
+        var reader = new InboxReader(fixture.Paths, InboxReader.Removal.Delete);
+        var batch = await Add(fixture, reader, "one.zip", "项目群");
+        var config = Path.Combine(fixture.Root, "config");
+        var chosen = Path.Combine(fixture.Root, "docs", "微信流");
+        new AppSettingsStore(config).Save(new AppSettings { DeliveryFolderPath = chosen });
+        using var scenes = Scenes(config);
+        var copied = new List<PastePayload>();
+        var model = new MainViewModel(fixture.Paths, config, false, scenes: scenes, copyPayload: copied.Add);
+        await model.PerformForward(batch, ShareAction.Folder, null);
+        Assert.Equal(BatchOutcomeKind.Delivered, reader.StateFor(batch.Id)?.Outcome?.Kind);
+        Assert.Equal([Path.Combine(chosen, "项目群", "项目群.md")],
+            Directory.GetFiles(fixture.Root, "*.md", SearchOption.AllDirectories));
+        Assert.Empty(Directory.GetFiles(chosen, "*.zip", SearchOption.AllDirectories));
+        Assert.Empty(copied);
+        Assert.Equal(Path.Combine(fixture.Root, "docs"), new AppSettingsStore(config).Load().DeliveryFolderPath);
+    }
+
+    [Fact]
+    public async Task FailedMarkdownExportWarnsAndLeavesClipboardAlone()
+    {
+        using var fixture = new TempInbox();
+        var reader = new InboxReader(fixture.Paths, InboxReader.Removal.Delete);
+        var batch = await Add(fixture, reader, "one.zip", "项目群");
+        var config = Path.Combine(fixture.Root, "config");
+        using var scenes = Scenes(config);
+        var copied = new List<PastePayload>();
+        var model = new MainViewModel(fixture.Paths, config, false, scenes: scenes, copyPayload: copied.Add)
+        {
+            // 同名文件挡在路径上，目录建不出来。
+            DeliveryFolderPath = fixture.WriteSource("blocked", "x"),
+        };
+        var warnings = new List<string>();
+        model.ToastRequested += (text, _, _, warning) => { if (warning) warnings.Add(text); };
+        await model.PerformForward(batch, ShareAction.Folder, null);
+        Assert.Equal(BatchOutcomeKind.Failed, reader.StateFor(batch.Id)?.Outcome?.Kind);
+        Assert.Contains("导出 Markdown 失败", Assert.Single(warnings));
+        Assert.Empty(copied);
+    }
+
+    [Fact]
+    public void NormalizeDeliveryFolderKeepsExistingNestedAndHandlesDriveRoot()
+    {
+        using var fixture = new TempInbox();
+        var nested = Path.Combine(fixture.Root, "微信流");
+        Directory.CreateDirectory(Path.Combine(nested, "微信流"));
+        var kept = new AppSettings { DeliveryFolderPath = nested };
+        Assert.False(kept.NormalizeDeliveryFolder());
+        Assert.Equal(nested, kept.DeliveryFolderPath);
+        var drive = new AppSettings { DeliveryFolderPath = @"Q:\微信流" };
+        Assert.True(drive.NormalizeDeliveryFolder());
+        Assert.Equal(@"Q:\", drive.DeliveryFolderPath);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HaiyinReceivesTheExportedNoteAndNeverAZip(bool accepted)
+    {
+        using var fixture = new TempInbox();
+        var reader = new InboxReader(fixture.Paths, InboxReader.Removal.Delete);
+        var batch = await Add(fixture, reader, "one.zip", "项目群");
+        var config = Path.Combine(fixture.Root, "config");
+        var docs = Path.Combine(fixture.Root, "docs");
+        new AppSettingsStore(config).Save(new AppSettings { DeliveryFolderPath = docs });
+        using var scenes = Scenes(config);
+        var copied = new List<PastePayload>();
+        var sent = new List<HaiyinHandoff>();
+        var model = new MainViewModel(fixture.Paths, config, false, scenes: scenes, copyPayload: copied.Add,
+            submitHaiyin: handoff =>
+            {
+                sent.Add(handoff);
+                return Task.FromResult(new HaiyinResult(accepted, accepted ? null : "海印没有运行"));
+            });
+        var warnings = new List<string>();
+        model.ToastRequested += (text, _, _, warning) => { if (warning) warnings.Add(text); };
+        await model.PerformForward(batch, ShareAction.Haiyin, null);
+
+        var note = Path.Combine(docs, "微信流", "项目群", "项目群.md");
+        Assert.Equal([note], Assert.Single(sent).Files);
+        Assert.True(File.Exists(note));
+        Assert.Empty(copied);
+        Assert.Equal(accepted ? BatchOutcomeKind.Delivered : BatchOutcomeKind.Failed,
+            reader.StateFor(batch.Id)?.Outcome?.Kind);
+        if (accepted) Assert.Empty(warnings);
+        else Assert.Contains("海印没有运行", Assert.Single(warnings));
+    }
+
+    [Fact]
+    public async Task HaiyinWithoutAnExportFolderFailsWithGuidance()
+    {
+        using var fixture = new TempInbox();
+        var reader = new InboxReader(fixture.Paths, InboxReader.Removal.Delete);
+        var batch = await Add(fixture, reader, "one.zip", "项目群");
+        var config = Path.Combine(fixture.Root, "config");
+        using var scenes = Scenes(config);
+        var model = new MainViewModel(fixture.Paths, config, false, scenes: scenes,
+            submitHaiyin: _ => throw new Exception("Must not be called"));
+        var warnings = new List<string>();
+        model.ToastRequested += (text, _, _, _) => warnings.Add(text);
+        await model.PerformForward(batch, ShareAction.Haiyin, null);
+        Assert.Equal(BatchOutcomeKind.Failed, reader.StateFor(batch.Id)?.Outcome?.Kind);
+        Assert.Contains("没能交给海印", Assert.Single(warnings));
+    }
+
+    [Fact]
+    public async Task CollectionGoesToHaiyinOncePerChat()
+    {
+        using var fixture = new TempInbox();
+        var reader = new InboxReader(fixture.Paths, InboxReader.Removal.Delete);
+        await Add(fixture, reader, "one.zip", "甲群");
+        await Add(fixture, reader, "two.zip", "乙群");
+        var config = Path.Combine(fixture.Root, "config");
+        new AppSettingsStore(config).Save(new AppSettings { DeliveryFolderPath = Path.Combine(fixture.Root, "docs") });
+        var sent = new List<string>();
+        var model = new MainViewModel(fixture.Paths, config, false, submitHaiyin: handoff =>
+        {
+            sent.Add(handoff.Chat);
+            return Task.FromResult(new HaiyinResult(true));
+        });
+        model.Reload();
+        var id = Guid.Empty;
+        foreach (var batch in model.Batches.ToList()) id = model.Collections.Append(batch, batch.ChatName);
+        model.Reload();
+        await model.DeliverCollection(id, ShareAction.Haiyin, null);
+        Assert.Equal(["乙群", "甲群"], sent.Order(StringComparer.Ordinal));
+        Assert.Equal(CollectionStatus.Delivered, model.Collections.Ledger.Editable(id).Status);
     }
 }

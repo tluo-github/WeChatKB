@@ -13,7 +13,9 @@ public static class ShareEntryAvailability
             ? new WindowsForwardTarget("Obsidian", ["Obsidian"],
                 [@"%LOCALAPPDATA%\Obsidian\Obsidian.exe", @"%LOCALAPPDATA%\Programs\Obsidian\Obsidian.exe",
                  @"%ProgramFiles%\Obsidian\Obsidian.exe", "Obsidian.exe"])
-            : WindowsForwardTargets.For(action);
+            : action == ShareAction.Haiyin
+                ? new WindowsForwardTarget("海印", [], [HaiyinBridge.ExecutablePath])
+                : WindowsForwardTargets.For(action);
         return spec is null || isInstalled(spec);
     }
 }

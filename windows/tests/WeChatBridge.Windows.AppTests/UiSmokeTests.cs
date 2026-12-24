@@ -203,7 +203,7 @@ public sealed class UiSmokeTests
                     // Cancelling the real folder flow keeps delivery open and does not freeze the collection.
                     using var folderModel = new FolderProbe(fixture.Root);
                     model.DeliveryFolderPath = folderModel.Root;
-                    targetList.SelectedItem = targetList.Items.Cast<object>().Single(t => t.GetType().GetProperty("Title")!.GetValue(t)?.ToString() == L10n.Text("保存到文件夹"));
+                    targetList.SelectedItem = targetList.Items.Cast<object>().Single(t => t.GetType().GetProperty("Title")!.GetValue(t)?.ToString() == L10n.Text("导出 Markdown"));
                     ((Button)delivery.FindName("Confirm")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var chooser = Assert.IsType<WeChatBridge.Windows.Components.CollectionFolderWindow>(delivery.FolderWindow);
                     WaitFor(() => Descendants<Button>(chooser).Any(b => b.Name == "FolderConfirm" && b.IsEnabled));

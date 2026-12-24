@@ -4,7 +4,10 @@ param(
     [string]$DistDirectory = (Join-Path $PSScriptRoot '..\artifacts\dist'),
     [string]$WixExtensionDirectory = 'D:\WeChatB-Hub\_scratch\tools\wixext',
     [string]$SigningThumbprint = '40ED85A6287A88A950D0FEE9EA3C9DBC032358CD',
-    [switch]$SkipPublish
+    [switch]$SkipPublish,
+    # Local builds: the signing certificate is not trusted on this machine, so check the
+    # signer and file integrity instead of the trust chain.
+    [switch]$AllowUntrustedSigner
 )
 $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version must have three numeric components.' }
@@ -66,6 +69,11 @@ foreach ($file in @(
     & signtool sign /fd SHA256 /sha1 $SigningThumbprint /s My $file
     if ($LASTEXITCODE -ne 0) { throw "Signing failed: $file" }
 }
+# Register-ShareTarget.ps1 checks every one of these after the files are installed.
+$payloadList = Join-Path $payload 'payload-files.txt'
+if (Test-Path -LiteralPath $payloadList) { Remove-Item -LiteralPath $payloadList }
+$payloadFiles = Get-ChildItem $payload -Recurse -File | ForEach-Object { $_.FullName.Substring($payload.Length + 1) }
+[IO.File]::WriteAllLines($payloadList, [string[]]$payloadFiles)
 $util = Join-Path $WixExtensionDirectory 'wixtoolset.util.wixext\wixext6\WixToolset.Util.wixext.dll'
 $ui = Join-Path $WixExtensionDirectory 'wixtoolset.ui.wixext\wixext6\WixToolset.UI.wixext.dll'
 $trustMsi = Join-Path $DistDirectory "WeChatBridge-$Version-CertificateTrust.msi"
@@ -96,7 +104,13 @@ Copy-Item -LiteralPath $reattached -Destination $setup -Force
 if ($LASTEXITCODE -ne 0) { throw 'Setup signing failed.' }
 foreach ($file in @($msix, $trustMsi, $msi, $engine, $setup)) {
     $signature = Get-AuthenticodeSignature -LiteralPath $file
-    if ($signature.Status -ne 'Valid') { throw "Signature validation failed: $file ($($signature.Status))" }
+    $accepted = $signature.Status -eq 'Valid'
+    if (-not $accepted -and $AllowUntrustedSigner) {
+        # An untrusted self-signed root reports UnknownError; a tampered file reports HashMismatch.
+        $accepted = $signature.Status -in 'UnknownError', 'NotTrusted' -and
+            $signature.SignerCertificate.Thumbprint -eq $SigningThumbprint
+    }
+    if (-not $accepted) { throw "Signature validation failed: $file ($($signature.Status))" }
 }
 if (Get-ChildItem $payload -Recurse -File | Where-Object Extension -in '.pfx','.p12','.key','.pem') { throw 'Private signing material must never be packaged.' }
 $hashes = foreach ($file in @($trustMsi, $msi, $setup)) { (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash + '  ' + [IO.Path]::GetFileName($file) }

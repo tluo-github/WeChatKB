@@ -27,6 +27,8 @@ public static class ShareEntryCatalog
                 continue;
             if (!settings.IsEntryEnabled(action))
                 continue;
+            if (action == ShareAction.Haiyin && !HaiyinBridge.IsInstalled)
+                continue;
             options.Add(new EntryPickerOption(action, null, Detail(action, settings, targets)));
         }
         if (settings.IsEntryEnabled(ShareAction.Custom))
@@ -53,6 +55,9 @@ public static class ShareEntryCatalog
         ShareAction.Collect => L10n.Text("连续收集多批原始 ZIP，最后统一交付。"),
         ShareAction.Folder => settings.DeliveryFolderPath is { Length: > 0 } folder
             ? L10n.Format($"知识库目录：{new DirectoryInfo(folder).Name}") : L10n.Text("尚未选择知识库目录"),
+        ShareAction.Haiyin => !HaiyinBridge.IsInstalled ? L10n.Text("没有检测到海印")
+            : string.IsNullOrEmpty(settings.DeliveryFolderPath) ? L10n.Text("尚未选择知识库目录")
+            : L10n.Text("导出 Markdown 后交给海印，在海印里选技能和 AI。"),
         ShareAction.WeSight => L10n.Text("激活 WeSight 并直接粘贴到输入框。"),
         ShareAction.Obsidian => settings.ObsidianVaultPath is { Length: > 0 } path
             ? L10n.Format($"知识库：{new DirectoryInfo(path).Name}")
