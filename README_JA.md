@@ -43,4 +43,4 @@ WeChatKB は、ユーザーが共有した会話を受け取ります。Markdown
 
 macOS 版は Developer ID で署名され、Apple の公証を受けています。Windows 版は `Setup.exe` を実行すると、WeChat の共有メニューへの登録まで自動で行われます。自己署名のため、証明書の取り込みに管理者の承認が必要で、発行元不明の警告が表示されることがあります。 [ダウンロードと SHA-256 チェックサム](https://github.com/tluo-github/WeChatKB/releases/tag/v1.1.1)
 
-[ビルド手順](README.md#从源码构建) · [MIT ライセンス](LICENSE) · [元のプロジェクト WeChatBridge](https://github.com/freestylefly/WeChatBridge)
+[ビルド手順](README.md#从源码构建) · [MIT + No Capture License (MITNC-1.1)](LICENSE) · [元のプロジェクト WeChatBridge](https://github.com/freestylefly/WeChatBridge)

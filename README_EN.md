@@ -43,4 +43,4 @@ The default export folder is `~/Documents/微信流/` (`~/Documents/WeChatKB/` u
 
 The macOS packages are Developer ID signed and Apple notarized. On Windows, run `Setup.exe`; it registers the WeChat share entry for you. The installer is self-signed, so it asks for administrator approval to import its certificate and Windows may warn about an unknown publisher. [Downloads and SHA-256 checksums](https://github.com/tluo-github/WeChatKB/releases/tag/v1.1.1)
 
-[Build instructions](README.md#从源码构建) · [MIT License](LICENSE) · [Upstream WeChatBridge](https://github.com/freestylefly/WeChatBridge)
+[Build instructions](README.md#从源码构建) · [MIT + No Capture License (MITNC-1.1)](LICENSE) · [Upstream WeChatBridge](https://github.com/freestylefly/WeChatBridge)

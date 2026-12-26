@@ -111,6 +111,6 @@ BUILD_NUMBER=5 CONFIG=release Scripts/make-app.sh
 Scripts/make-dmg.sh "dist/微信流.app" "dist/WeChatKB-macOS13-Universal.dmg"
 ```
 
-## 开源许可与致谢
+## 许可协议与致谢
 
-本项目采用 [MIT License](LICENSE)。感谢上游 [WeChatBridge](https://github.com/freestylefly/WeChatBridge) 和 [Dukou（渡口）](https://github.com/qzz0518/Dukou)。
+本项目采用 [MIT + No Capture License (MITNC-1.1)](LICENSE)。感谢上游 [WeChatBridge](https://github.com/freestylefly/WeChatBridge) 和 [Dukou（渡口）](https://github.com/qzz0518/Dukou)。
