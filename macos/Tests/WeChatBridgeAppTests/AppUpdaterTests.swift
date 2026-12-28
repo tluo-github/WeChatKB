@@ -36,11 +36,12 @@ final class AppUpdaterTests: XCTestCase {
         XCTAssertFalse(AppUpdater.isAllowedURL(URL(string: "https://user@zaiyinwen.com/updates/wechatkb/darwin-arm64.json")!))
         XCTAssertFalse(AppUpdater.isAllowedURL(URL(string: "https://github.com/tluo-github/WeChatKB")!))
 
-        XCTAssertTrue(AppUpdater.isAllowedUpdateAssetURL(URL(string: "https://zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-macos-arm64.dmg")!))
-        XCTAssertFalse(AppUpdater.isAllowedUpdateAssetURL(URL(string: "https://zaiyinwen.com/updates/wechatkb/")!))
-        XCTAssertFalse(AppUpdater.isAllowedUpdateAssetURL(URL(string: "https://zaiyinwen.com/updates/other/wechatkb-1.2.0-macos-arm64.dmg")!))
-        XCTAssertFalse(AppUpdater.isAllowedUpdateAssetURL(URL(string: "https://zaiyinwen.com/updates/wechatkb/../haiyin/a.dmg")!))
-        XCTAssertFalse(AppUpdater.isAllowedUpdateAssetURL(URL(string: "https://zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-macos-arm64.dmg?foo=1")!))
+        XCTAssertTrue(AppUpdater.isAllowedUpdateAssetURL(URL(string: "https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.2.0-macos-arm64.dmg")!))
+        XCTAssertFalse(AppUpdater.isAllowedUpdateAssetURL(URL(string: "https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/")!))
+        XCTAssertFalse(AppUpdater.isAllowedUpdateAssetURL(URL(string: "https://zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-macos-arm64.dmg")!))
+        XCTAssertFalse(AppUpdater.isAllowedUpdateAssetURL(URL(string: "https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/updates/other/wechatkb-1.2.0-macos-arm64.dmg")!))
+        XCTAssertFalse(AppUpdater.isAllowedUpdateAssetURL(URL(string: "https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/../haiyin/a.dmg")!))
+        XCTAssertFalse(AppUpdater.isAllowedUpdateAssetURL(URL(string: "https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.2.0-macos-arm64.dmg?foo=1")!))
     }
 
     func testParseManifestValidAndRejections() throws {
@@ -50,7 +51,7 @@ final class AppUpdaterTests: XCTestCase {
           "build": 18,
           "notes": "新增在音闻官网在线升级",
           "pub_date": "2026-12-28T04:00:00.000Z",
-          "url": "https://zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-macos-arm64.dmg",
+          "url": "https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.2.0-macos-arm64.dmg",
           "sha256": "\(sampleHash)",
           "size": 12345678,
           "download_page": "https://zaiyinwen.com/apps/wechatkb/"
@@ -65,10 +66,10 @@ final class AppUpdaterTests: XCTestCase {
             "https://zaiyinwen.com/apps/wechatkb/"
         )
 
-        let badHostJSON = validJSON.replacingOccurrences(of: "https://zaiyinwen.com/updates/wechatkb/", with: "https://evil.com/updates/wechatkb/")
+        let badHostJSON = validJSON.replacingOccurrences(of: "https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/", with: "https://evil.com/software/wechatkb/")
         XCTAssertThrowsError(try AppUpdater.parseManifest(from: Data(badHostJSON.utf8)))
 
-        let badPathJSON = validJSON.replacingOccurrences(of: "/updates/wechatkb/", with: "/download/wechatkb-update/")
+        let badPathJSON = validJSON.replacingOccurrences(of: "/software/wechatkb/", with: "/download/wechatkb-update/")
         XCTAssertThrowsError(try AppUpdater.parseManifest(from: Data(badPathJSON.utf8)))
 
         let badShaJSON = validJSON.replacingOccurrences(of: sampleHash, with: sampleHash.uppercased())

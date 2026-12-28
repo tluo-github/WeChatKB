@@ -12,7 +12,7 @@ namespace WeChatBridge.Windows.Core.Updates;
 /// 仅在用户手动点击时联网：
 /// <list type="bullet">
 /// <item>读取在音闻官网 <c>/updates/wechatkb/windows-x86_64.json</c> 清单，版本比本机新才提示；</item>
-/// <item>所有请求与每一跳重定向仅允许 HTTPS 访问 <c>zaiyinwen.com</c>，安装包地址必须正好是更新目录下该版本的文件；</item>
+/// <item>清单只许 HTTPS 访问 <c>zaiyinwen.com</c>；安装包在 OSS，地址必须正好是 <c>zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/</c> 下该版本的文件；每一跳重定向都照此检查；</item>
 /// <item>下载时流式计算 SHA-256，与清单不一致或下载失败一律删除临时文件并报错；</item>
 /// <item>默认直连，网络不通或超时时自动用备用通道（系统代理）重试一次。</item>
 /// </list>
@@ -22,6 +22,9 @@ public sealed partial class AppUpdater : IDisposable
 {
     public const string AllowedHost = "zaiyinwen.com";
     public const string UpdateDirectory = "/updates/wechatkb/";
+    /// <summary>安装包所在的 OSS 域名和目录（下载流量不走网站）。</summary>
+    public const string PackageHost = "zaiyinwen.oss-cn-shanghai.aliyuncs.com";
+    public const string PackageDirectory = "/software/wechatkb/";
     private const int MaxRedirects = 5;
     private const int MaxManifestBytes = 256 * 1024;
 
@@ -49,7 +52,7 @@ public sealed partial class AppUpdater : IDisposable
     {
         ArgumentNullException.ThrowIfNull(current);
         string json;
-        using (var response = await SendAsync(ManifestUrl, cancellationToken).ConfigureAwait(false))
+        using (var response = await SendAsync(ManifestUrl, IsAllowed, cancellationToken).ConfigureAwait(false))
         {
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
@@ -81,7 +84,7 @@ public sealed partial class AppUpdater : IDisposable
         var partial = target + ".part";
         try
         {
-            using var response = await SendAsync(release.DownloadUrl, cancellationToken).ConfigureAwait(false);
+            using var response = await SendAsync(release.DownloadUrl, IsAllowedPackage, cancellationToken).ConfigureAwait(false);
             EnsureSuccess(response);
             var total = response.Content.Headers.ContentLength ?? release.Size;
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -139,8 +142,8 @@ public sealed partial class AppUpdater : IDisposable
                 throw new UpdateException(L10n.Text("更新清单里的 SHA-256 格式不对，拒绝安装。"));
             }
             var fileName = SetupFileName(version);
-            if (!Uri.TryCreate(Text("url"), UriKind.Absolute, out var url) || !IsAllowed(url)
-                || url.AbsolutePath != UpdateDirectory + fileName || url.Query.Length > 0)
+            if (!Uri.TryCreate(Text("url"), UriKind.Absolute, out var url) || !IsAllowedPackage(url)
+                || url.AbsolutePath != PackageDirectory + fileName || url.Query.Length > 0)
             {
                 throw new UpdateException(L10n.Text("更新清单里的安装包地址不对，拒绝下载。"));
             }
@@ -155,9 +158,15 @@ public sealed partial class AppUpdater : IDisposable
     }
 
     /// <summary>只许 HTTPS、默认端口、主机正好是 <see cref="AllowedHost"/>（子域也不行）、不带账号密码。</summary>
-    public static bool IsAllowed(Uri url) =>
+    public static bool IsAllowed(Uri url) => IsSecure(url, AllowedHost);
+
+    /// <summary>安装包地址：同样的要求，主机换成 <see cref="PackageHost"/>，且在 <see cref="PackageDirectory"/> 下。</summary>
+    public static bool IsAllowedPackage(Uri url) =>
+        IsSecure(url, PackageHost) && url.AbsolutePath.StartsWith(PackageDirectory, StringComparison.Ordinal);
+
+    private static bool IsSecure(Uri url, string host) =>
         url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps && url.IsDefaultPort && url.UserInfo.Length == 0
-        && string.Equals(url.Host, AllowedHost, StringComparison.OrdinalIgnoreCase);
+        && string.Equals(url.Host, host, StringComparison.OrdinalIgnoreCase);
 
     public static string SetupFileName(Version version) => $"wechatkb-{FormatVersion(version)}-windows-x64-setup.exe";
 
@@ -196,17 +205,17 @@ public sealed partial class AppUpdater : IDisposable
     // ---------------- 网络 ----------------
 
     /// <summary>发 GET 并手动跟随跳转，每一跳都过白名单；直连不通时整个请求换备用通道重来一次。</summary>
-    private async Task<HttpResponseMessage> SendAsync(Uri url, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendAsync(Uri url, Func<Uri, bool> allowed, CancellationToken cancellationToken)
     {
         try
         {
             try
             {
-                return await SendFollowingRedirectsAsync(_direct, url, cancellationToken).ConfigureAwait(false);
+                return await SendFollowingRedirectsAsync(_direct, url, allowed, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (_fallback is not null && IsNetworkFailure(ex, cancellationToken))
             {
-                return await SendFollowingRedirectsAsync(_fallback, url, cancellationToken).ConfigureAwait(false);
+                return await SendFollowingRedirectsAsync(_fallback, url, allowed, cancellationToken).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (IsNetworkFailure(ex, cancellationToken))
@@ -220,12 +229,12 @@ public sealed partial class AppUpdater : IDisposable
     private static bool IsNetworkFailure(Exception ex, CancellationToken cancellationToken) =>
         ex is HttpRequestException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested);
 
-    private static async Task<HttpResponseMessage> SendFollowingRedirectsAsync(HttpClient http, Uri url, CancellationToken cancellationToken)
+    private static async Task<HttpResponseMessage> SendFollowingRedirectsAsync(HttpClient http, Uri url, Func<Uri, bool> allowed, CancellationToken cancellationToken)
     {
         var current = url;
         for (var hop = 0; hop <= MaxRedirects; hop++)
         {
-            if (!IsAllowed(current))
+            if (!allowed(current))
             {
                 throw new UpdateException(L10n.Text("更新地址跳到了在音闻官网以外，已拦截。"));
             }

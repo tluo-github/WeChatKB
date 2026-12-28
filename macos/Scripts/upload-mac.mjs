@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // 微信流（WeChatKB）Mac 双架构（arm64 / x86_64）在音闻官网原子上传脚本（零第三方依赖）。
 // 严格遵循 docs/website-distribution-contract.md 的三阶段原子顺序：
-//   1. 上传固定下载页文件 /srv/zaiyinwen/releases/wechatkb/wechatkb-macos-{arm64,x86_64}.dmg
-//   2. 上传带版本号更新包 /srv/zaiyinwen/updates/wechatkb/wechatkb-<版本>-macos-{arm64,x86_64}.dmg
+//   1. 固定下载页文件发到 OSS software/wechatkb/latest/wechatkb-macos-{arm64,x86_64}.dmg
+//   2. 带版本号更新包发到 OSS software/wechatkb/wechatkb-<版本>-macos-{arm64,x86_64}.dmg
 //   3. 最后原子替换 darwin-arm64.json / darwin-x86_64.json（清单一换，客户端即发现新版）
+// 安装包放 OSS（下载不走网站服务器）：先传到服务器临时目录，由服务器上的 zy-publish 核对 SHA-256、经内网发到 OSS；清单仍放网站。
+// remotePath 以 oss: 开头的是 OSS 上的位置。规范见 zaiyinwen 仓库 docs/software-distribution.md。
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -14,9 +16,11 @@ import { fileURLToPath } from 'node:url';
 
 export const DEFAULT_HOST = 'root@47.101.149.240';
 export const SLUG = 'wechatkb';
-export const REMOTE_RELEASES_DIR = `/srv/zaiyinwen/releases/${SLUG}`;
+export const REMOTE_RELEASES_DIR = `oss:${SLUG}/latest`;
+export const REMOTE_PACKAGE_DIR = `oss:${SLUG}`;
 export const REMOTE_UPDATE_DIR = `/srv/zaiyinwen/updates/${SLUG}`;
 export const PUBLIC_RELEASES_BASE_URL = `https://zaiyinwen.com/releases/${SLUG}/`;
+export const PUBLIC_PACKAGE_BASE_URL = `https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/${SLUG}/`;
 export const PUBLIC_UPDATE_BASE_URL = `https://zaiyinwen.com/updates/${SLUG}/`;
 export const DOWNLOAD_PAGE_URL = `https://zaiyinwen.com/apps/${SLUG}/`;
 export const ARCHS = ['arm64', 'x86_64'];
@@ -227,7 +231,7 @@ export function buildManifest({
   }
   manifest.notes = String(notes ?? '');
   manifest.pub_date = pubDate;
-  manifest.url = `${PUBLIC_UPDATE_BASE_URL}${SLUG}-${cleanVersion}-macos-${arch}.dmg`;
+  manifest.url = `${PUBLIC_PACKAGE_BASE_URL}${SLUG}-${cleanVersion}-macos-${arch}.dmg`;
   manifest.sha256 = cleanSha256;
   if (Number.isInteger(size) && size >= 0) {
     manifest.size = size;
@@ -236,13 +240,24 @@ export function buildManifest({
   return manifest;
 }
 
-/** 生成远端单步校验并原子替换的 shell 命令 */
+/** 临时文件位置：发 OSS 的先放服务器上传目录，清单放目标文件旁边 */
+export function buildTempPath(remotePath, sha256) {
+  const short = validateSHA256(sha256).slice(0, 12);
+  return remotePath.startsWith('oss:')
+    ? `/srv/zaiyinwen/upload/${short}-${remotePath.split('/').pop()}`
+    : `${remotePath}.upload-${short}`;
+}
+
+/** 生成远端单步校验并原子替换（或发布到 OSS）的 shell 命令 */
 export function buildRemoteSwapCommand({ sha256, tempPath, remotePath }) {
   const cleanHash = validateSHA256(sha256);
   for (const p of [tempPath, remotePath]) {
     if (!p || p.includes("'") || p.includes('\n')) {
       throw new Error(`远端路径不合法：${p}`);
     }
+  }
+  if (remotePath.startsWith('oss:')) {
+    return `zy-publish '${tempPath}' ${cleanHash} '${remotePath.slice(4)}'`;
   }
   return [
     'set -eu',
@@ -254,8 +269,8 @@ export function buildRemoteSwapCommand({ sha256, tempPath, remotePath }) {
 
 /**
  * 构造严格三阶段原子上传计划：
- *   1. 固定下载页文件：/srv/zaiyinwen/releases/wechatkb/wechatkb-macos-{arm64,x86_64}.dmg
- *   2. 带版本号在线更新包：/srv/zaiyinwen/updates/wechatkb/wechatkb-<版本>-macos-{arm64,x86_64}.dmg
+ *   1. 固定下载页文件：OSS software/wechatkb/latest/wechatkb-macos-{arm64,x86_64}.dmg
+ *   2. 带版本号在线更新包：OSS software/wechatkb/wechatkb-<版本>-macos-{arm64,x86_64}.dmg
  *   3. 最后替换平台清单：/srv/zaiyinwen/updates/wechatkb/darwin-{arm64,x86_64}.json
  */
 export function buildUploadPlan({ host, version, artifacts, manifestFiles }) {
@@ -270,7 +285,7 @@ export function buildUploadPlan({ host, version, artifacts, manifestFiles }) {
     const sha256 = validateSHA256(artifact.sha256);
     const remoteName = `${SLUG}-macos-${artifact.arch}.dmg`;
     const remotePath = `${REMOTE_RELEASES_DIR}/${remoteName}`;
-    const tempPath = `${remotePath}.upload-${sha256.slice(0, 12)}`;
+    const tempPath = buildTempPath(remotePath, sha256);
     steps.push({
       stage: 1,
       kind: 'download-page-dmg',
@@ -289,19 +304,19 @@ export function buildUploadPlan({ host, version, artifacts, manifestFiles }) {
   for (const artifact of artifacts) {
     const sha256 = validateSHA256(artifact.sha256);
     const remoteName = `${SLUG}-${cleanVersion}-macos-${artifact.arch}.dmg`;
-    const remotePath = `${REMOTE_UPDATE_DIR}/${remoteName}`;
-    const tempPath = `${remotePath}.upload-${sha256.slice(0, 12)}`;
+    const remotePath = `${REMOTE_PACKAGE_DIR}/${remoteName}`;
+    const tempPath = buildTempPath(remotePath, sha256);
     steps.push({
       stage: 2,
       kind: 'update-dmg',
       arch: artifact.arch,
       localPath: artifact.localFile,
-      remoteDir: REMOTE_UPDATE_DIR,
+      remoteDir: REMOTE_PACKAGE_DIR,
       remotePath,
       tempPath,
       sha256,
       size: artifact.size,
-      publicUrl: `${PUBLIC_UPDATE_BASE_URL}${remoteName}`,
+      publicUrl: `${PUBLIC_PACKAGE_BASE_URL}${remoteName}`,
       remoteVerifyAndSwapCmd: buildRemoteSwapCommand({ sha256, tempPath, remotePath }),
     });
   }
@@ -313,7 +328,7 @@ export function buildUploadPlan({ host, version, artifacts, manifestFiles }) {
     const sha256 = validateSHA256(mf.sha256);
     const remoteName = `darwin-${mf.arch}.json`;
     const remotePath = `${REMOTE_UPDATE_DIR}/${remoteName}`;
-    const tempPath = `${remotePath}.upload-${sha256.slice(0, 12)}`;
+    const tempPath = buildTempPath(remotePath, sha256);
     steps.push({
       stage: 3,
       kind: 'update-manifest',
@@ -331,7 +346,7 @@ export function buildUploadPlan({ host, version, artifacts, manifestFiles }) {
   return {
     host: cleanHost,
     version: cleanVersion,
-    mkdirCmd: `mkdir -p '${REMOTE_RELEASES_DIR}' '${REMOTE_UPDATE_DIR}'`,
+    mkdirCmd: `mkdir -p '${REMOTE_UPDATE_DIR}'`,
     steps,
   };
 }

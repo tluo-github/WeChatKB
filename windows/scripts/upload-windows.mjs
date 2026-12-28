@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 微信流（WeChatKB）Windows 安装包在音闻官网原子上传脚本（零第三方依赖）。
 // 在 Mac 上运行：先从 GitHub Actions 下载 WeChatKB-<版本>-win-x64 产物，再按三阶段原子上传：
-//   1. 固定下载页文件 /srv/zaiyinwen/releases/wechatkb/wechatkb-windows-x64-setup.exe
-//   2. 带版本号更新包 /srv/zaiyinwen/updates/wechatkb/wechatkb-<版本>-windows-x64-setup.exe
+//   1. 固定下载页文件 OSS software/wechatkb/latest/wechatkb-windows-x64-setup.exe
+//   2. 带版本号更新包 OSS software/wechatkb/wechatkb-<版本>-windows-x64-setup.exe
 //   3. 最后原子替换 /srv/zaiyinwen/updates/wechatkb/windows-x86_64.json
 
 import { execFileSync } from 'node:child_process';
@@ -13,12 +13,15 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   buildRemoteSwapCommand,
+  buildTempPath,
   DEFAULT_HOST,
   DOWNLOAD_PAGE_URL,
   parseArgs,
   parseSHA256Sums,
+  PUBLIC_PACKAGE_BASE_URL,
   PUBLIC_RELEASES_BASE_URL,
   PUBLIC_UPDATE_BASE_URL,
+  REMOTE_PACKAGE_DIR,
   REMOTE_RELEASES_DIR,
   REMOTE_UPDATE_DIR,
   SLUG,
@@ -87,7 +90,7 @@ export function buildWindowsManifest({ version, build, notes, pubDate, sha256, s
     ...(Number.isInteger(build) && build > 0 ? { build } : {}),
     notes: String(notes ?? ''),
     pub_date: pubDate,
-    url: `${PUBLIC_UPDATE_BASE_URL}${SLUG}-${cleanVersion}-windows-x64-setup.exe`,
+    url: `${PUBLIC_PACKAGE_BASE_URL}${SLUG}-${cleanVersion}-windows-x64-setup.exe`,
     sha256: validateSHA256(sha256),
     size,
     download_page: DOWNLOAD_PAGE_URL,
@@ -98,7 +101,7 @@ export function buildWindowsManifest({ version, build, notes, pubDate, sha256, s
 export function buildWindowsPlan({ host, version, setup, manifest }) {
   const cleanVersion = validateWindowsVersion(version);
   const step = (stage, file, sha256, remotePath, publicUrl) => {
-    const tempPath = `${remotePath}.upload-${validateSHA256(sha256).slice(0, 12)}`;
+    const tempPath = buildTempPath(remotePath, sha256);
     return {
       stage,
       file,
@@ -112,7 +115,7 @@ export function buildWindowsPlan({ host, version, setup, manifest }) {
   const versioned = `${SLUG}-${cleanVersion}-windows-x64-setup.exe`;
   return {
     host: validateHost(host),
-    mkdir: `mkdir -p '${REMOTE_RELEASES_DIR}' '${REMOTE_UPDATE_DIR}'`,
+    mkdir: `mkdir -p '${REMOTE_UPDATE_DIR}'`,
     steps: [
       step(
         1,
@@ -125,8 +128,8 @@ export function buildWindowsPlan({ host, version, setup, manifest }) {
         2,
         setup.file,
         setup.sha256,
-        `${REMOTE_UPDATE_DIR}/${versioned}`,
-        PUBLIC_UPDATE_BASE_URL + versioned
+        `${REMOTE_PACKAGE_DIR}/${versioned}`,
+        PUBLIC_PACKAGE_BASE_URL + versioned
       ),
       step(
         3,

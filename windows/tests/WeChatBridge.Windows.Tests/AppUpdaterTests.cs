@@ -8,7 +8,7 @@ namespace WeChatBridge.Windows.Tests;
 public sealed class AppUpdaterTests
 {
     private const string ManifestUrl = "https://zaiyinwen.com/updates/wechatkb/windows-x86_64.json";
-    private const string Setup120Url = "https://zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe";
+    private const string Setup120Url = "https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe";
     private const string SampleHash = "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3";
 
     private static string MakeManifestJson(
@@ -45,16 +45,17 @@ public sealed class AppUpdaterTests
     }
 
     [Theory]
-    [InlineData("http://zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe")]
+    [InlineData("http://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe")]
+    [InlineData("https://zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe")]
     [InlineData("https://github.com/updates/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe")]
-    [InlineData("https://zaiyinwen.com.evil.com/updates/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe")]
-    [InlineData("https://cdn.zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe")]
-    [InlineData("https://zaiyinwen.com:8443/updates/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe")]
-    [InlineData("https://user@zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe")]
-    [InlineData("https://zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe?x=1")]
-    [InlineData("https://zaiyinwen.com/updates/wechatkb/../haiyin/wechatkb-1.2.0-windows-x64-setup.exe")]
-    [InlineData("https://zaiyinwen.com/updates/wechatkb/wechatkb-1.1.0-windows-x64-setup.exe")]
-    [InlineData("https://zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-macos-arm64.dmg")]
+    [InlineData("https://zaiyinwen.oss-cn-shanghai.aliyuncs.com.evil.com/software/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe")]
+    [InlineData("https://cdn.zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe")]
+    [InlineData("https://zaiyinwen.oss-cn-shanghai.aliyuncs.com:8443/software/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe")]
+    [InlineData("https://user@zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe")]
+    [InlineData("https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe?x=1")]
+    [InlineData("https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/../haiyin/wechatkb-1.2.0-windows-x64-setup.exe")]
+    [InlineData("https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.1.0-windows-x64-setup.exe")]
+    [InlineData("https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.2.0-macos-arm64.dmg")]
     public void ParseManifestRejectsDisallowedOrMismatchedUrls(string badUrl)
     {
         Assert.Throws<UpdateException>(() => AppUpdater.ParseManifest(MakeManifestJson(url: badUrl)));

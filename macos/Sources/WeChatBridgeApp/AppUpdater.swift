@@ -24,18 +24,17 @@ final class AppUpdater: ObservableObject {
         string: "https://zaiyinwen.com/updates/wechatkb/"
     )!
 
-    /// 在线更新包允许的 URL 路径前缀
-    nonisolated static let updatePathPrefix = "/updates/wechatkb/"
+    /// 更新包所在的 OSS 域名与路径前缀（下载流量不走网站；清单和下载页仍在 zaiyinwen.com）
+    nonisolated static let packageHost = "zaiyinwen.oss-cn-shanghai.aliyuncs.com"
+    nonisolated static let packagePathPrefix = "/software/wechatkb/"
 
     /// 在音闻官网微信流下载页默认地址
     nonisolated static let defaultDownloadPageURL = URL(
         string: "https://zaiyinwen.com/apps/wechatkb/"
     )!
 
-    /// 仅允许访问的主机白名单（严格仅限 zaiyinwen.com）
-    nonisolated static let allowedHosts: Set<String> = [
-        "zaiyinwen.com",
-    ]
+    /// 清单与下载页只允许访问的主机
+    nonisolated static let websiteHost = "zaiyinwen.com"
 
     /// DMG 内的应用包名与默认目标安装路径
     nonisolated static let appBundleName = "微信流.app"
@@ -397,29 +396,33 @@ final class AppUpdater: ObservableObject {
         }
     }
 
-    /// 校验 URL 是否符合「仅 HTTPS、默认端口、无认证信息且仅 zaiyinwen.com 白名单主机」红线
+    /// 清单、下载页地址：仅 HTTPS 且主机严格为 zaiyinwen.com
     nonisolated static func isAllowedURL(_ url: URL) -> Bool {
+        isSecureURL(url, host: websiteHost)
+    }
+
+    nonisolated private static func isSecureURL(_ url: URL, host allowed: String) -> Bool {
         guard url.scheme?.lowercased() == "https",
               let host = url.host?.lowercased(),
               url.user == nil,
               url.password == nil,
               url.port == nil || url.port == 443
         else { return false }
-        return allowedHosts.contains(host)
+        return host == allowed
     }
 
-    /// 校验更新包 URL：必须符合主机白名单，且路径位于 `/updates/wechatkb/` 下且非目录、无路径穿越、无查询串
+    /// 校验更新包 URL（含下载时的每一跳）：必须是 HTTPS 的 OSS 域名，且路径位于 `/software/wechatkb/` 下且非目录、无路径穿越、无查询串
     nonisolated static func isAllowedUpdateAssetURL(_ url: URL) -> Bool {
-        guard isAllowedURL(url), url.query == nil else { return false }
+        guard isSecureURL(url, host: packageHost), url.query == nil else { return false }
         let rawPath = url.path
-        guard rawPath.hasPrefix(updatePathPrefix),
-              rawPath.count > updatePathPrefix.count,
+        guard rawPath.hasPrefix(packagePathPrefix),
+              rawPath.count > packagePathPrefix.count,
               !rawPath.hasSuffix("/"),
               !url.pathComponents.contains("..")
         else { return false }
         let standardizedPath = url.standardized.path
-        return standardizedPath.hasPrefix(updatePathPrefix)
-            && standardizedPath.count > updatePathPrefix.count
+        return standardizedPath.hasPrefix(packagePathPrefix)
+            && standardizedPath.count > packagePathPrefix.count
     }
 
     /// 校验 SHA-256 是否为 64 位小写十六进制字符串
@@ -448,11 +451,11 @@ final class AppUpdater: ObservableObject {
         guard !ver.isEmpty else {
             throw UpdateError.invalidManifest(L10n.text("版本号为空。"))
         }
-        guard isAllowedURL(manifest.url) else {
+        guard isSecureURL(manifest.url, host: packageHost) else {
             throw UpdateError.disallowedHost(manifest.url.host ?? manifest.url.absoluteString)
         }
         guard isAllowedUpdateAssetURL(manifest.url) else {
-            throw UpdateError.invalidManifest(L10n.format("安装包路径必须位于 %@ 下。", updatePathPrefix))
+            throw UpdateError.invalidManifest(L10n.format("安装包路径必须位于 %@ 下。", packagePathPrefix))
         }
         guard isValidSHA256Hex(manifest.sha256) else {
             throw UpdateError.invalidManifest(L10n.text("sha256 必须为 64 位小写十六进制字符串。"))
@@ -1216,7 +1219,7 @@ private final class UpdateDownloadDelegate: NSObject, URLSessionDownloadDelegate
         newRequest request: URLRequest,
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
-        guard let url = request.url, AppUpdater.isAllowedURL(url) else {
+        guard let url = request.url, AppUpdater.isAllowedUpdateAssetURL(url) else {
             let host = request.url?.host ?? request.url?.absoluteString ?? "unknown"
             lock.withLock { blockedHost = host }
             task.cancel()

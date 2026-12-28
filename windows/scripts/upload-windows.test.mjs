@@ -49,7 +49,7 @@ test('buildWindowsManifest 与 buildWindowsPlan 对齐在音闻统一契约', as
   });
   assert.equal(
     manifest.url,
-    'https://zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe'
+    'https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe'
   );
   assert.equal(manifest.download_page, 'https://zaiyinwen.com/apps/wechatkb/');
 
@@ -65,13 +65,13 @@ test('buildWindowsManifest 与 buildWindowsPlan 对齐在音闻统一契约', as
     [
       [
         1,
-        '/srv/zaiyinwen/releases/wechatkb/wechatkb-windows-x64-setup.exe',
+        'oss:wechatkb/latest/wechatkb-windows-x64-setup.exe',
         'https://zaiyinwen.com/releases/wechatkb/wechatkb-windows-x64-setup.exe',
       ],
       [
         2,
-        '/srv/zaiyinwen/updates/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe',
-        'https://zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe',
+        'oss:wechatkb/wechatkb-1.2.0-windows-x64-setup.exe',
+        'https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.2.0-windows-x64-setup.exe',
       ],
       [
         3,

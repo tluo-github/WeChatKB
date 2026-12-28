@@ -64,7 +64,7 @@ test('buildManifest 与 buildUploadPlan 严格按三阶段原子顺序生成路�
     sha256: armSha,
     size: 100,
   });
-  assert.equal(mArm.url, 'https://zaiyinwen.com/updates/wechatkb/wechatkb-1.2.0-macos-arm64.dmg');
+  assert.equal(mArm.url, 'https://zaiyinwen.oss-cn-shanghai.aliyuncs.com/software/wechatkb/wechatkb-1.2.0-macos-arm64.dmg');
   assert.equal(mArm.download_page, 'https://zaiyinwen.com/apps/wechatkb/');
 
   const mX64 = buildManifest({
@@ -93,10 +93,10 @@ test('buildManifest 与 buildUploadPlan 严格按三阶段原子顺序生成路�
   assert.deepEqual(
     plan.steps.map((s) => [s.stage, s.remotePath]),
     [
-      [1, '/srv/zaiyinwen/releases/wechatkb/wechatkb-macos-arm64.dmg'],
-      [1, '/srv/zaiyinwen/releases/wechatkb/wechatkb-macos-x86_64.dmg'],
-      [2, '/srv/zaiyinwen/updates/wechatkb/wechatkb-1.2.0-macos-arm64.dmg'],
-      [2, '/srv/zaiyinwen/updates/wechatkb/wechatkb-1.2.0-macos-x86_64.dmg'],
+      [1, 'oss:wechatkb/latest/wechatkb-macos-arm64.dmg'],
+      [1, 'oss:wechatkb/latest/wechatkb-macos-x86_64.dmg'],
+      [2, 'oss:wechatkb/wechatkb-1.2.0-macos-arm64.dmg'],
+      [2, 'oss:wechatkb/wechatkb-1.2.0-macos-x86_64.dmg'],
       [3, '/srv/zaiyinwen/updates/wechatkb/darwin-arm64.json'],
       [3, '/srv/zaiyinwen/updates/wechatkb/darwin-x86_64.json'],
     ]
@@ -110,6 +110,11 @@ test('buildManifest 与 buildUploadPlan 严格按三阶段原子顺序生成路�
   assert.match(swap, /sha256sum --check --status/);
   assert.match(swap, /chmod 644/);
   assert.match(swap, /mv '\/srv\/a\.upload' '\/srv\/a'/);
+  // 安装包发到 OSS，由服务器上的 zy-publish 核对
+  assert.equal(
+    buildRemoteSwapCommand({ sha256: 'a'.repeat(64), tempPath: '/srv/t', remotePath: 'oss:wechatkb/wechatkb-1.2.0-macos-arm64.dmg' }),
+    `zy-publish '/srv/t' ${'a'.repeat(64)} 'wechatkb/wechatkb-1.2.0-macos-arm64.dmg'`
+  );
 
   // dryRun 不触发外部命令
   let called = 0;
