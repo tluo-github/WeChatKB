@@ -31,6 +31,27 @@
 
         <Border Height="1" Background="{StaticResource StrokeColor}" Margin="0,24,0,0" />
 
+        <!-- 软件更新 -->
+        <StackPanel Margin="0,24">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" Width="26"
+                           Foreground="{StaticResource InkSecondaryColor}" Text="&#xE895;" />
+                <TextBlock FontSize="17.5" FontWeight="SemiBold"
+                           Foreground="{StaticResource InkColor}" Text="{loc:Loc Key='软件更新'}" />
+            </StackPanel>
+            <TextBlock Margin="38,14,0,0" FontSize="14" MaxWidth="620"
+                       Foreground="{StaticResource InkSecondaryColor}" TextWrapping="Wrap"
+                       Text="{loc:Loc Key='仅在手动点击「检查更新…」时直连在音闻官网（zaiyinwen.com）查询新版；下载后会校验 SHA-256 完整性。'}" />
+            <StackPanel Orientation="Horizontal" Margin="38,14,0,0">
+                <Button Width="150" Style="{StaticResource PrimaryButton}"
+                        Click="CheckUpdates_Click"><Button.Content><loc:Loc Key="检查更新…"/></Button.Content></Button>
+                <Button Width="150" Margin="12,0,0,0" Style="{StaticResource SettingsButton}"
+                        Click="OpenDownloadPage_Click"><Button.Content><loc:Loc Key="打开官网下载页"/></Button.Content></Button>
+            </StackPanel>
+        </StackPanel>
+
+        <Border Height="1" Background="{StaticResource StrokeColor}" />
+
         <!-- WeChatBridge 做什么 -->
         <StackPanel Margin="0,24">
             <StackPanel Orientation="Horizontal">

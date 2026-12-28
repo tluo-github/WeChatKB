@@ -1,4 +1,5 @@
 using WeChatBridge.Windows.Core;
+using WeChatBridge.Windows.Core.Updates;
 using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
@@ -41,12 +42,18 @@ public partial class AboutPane : UserControl
         }
     }
 
+    private void CheckUpdates_Click(object sender, RoutedEventArgs e) =>
+        (Application.Current as App)?.OpenUpdateWindow();
+
+    private void OpenDownloadPage_Click(object sender, RoutedEventArgs e) =>
+        Open(AppUpdater.DownloadPageUrl.AbsoluteUri);
+
     private void OpenProject_Click(object sender, RoutedEventArgs e) =>
-        Open("https://github.com/freestylefly/WeChatBridge");
+        Open("https://github.com/tluo-github/WeChatKB");
 
     private void OpenWebsite_Click(object sender, RoutedEventArgs e) =>
-        Open("https://render.qmuse.pub/p/muse/2413870555736078");
+        Open(AppUpdater.DownloadPageUrl.AbsoluteUri);
 
     private void OpenIssues_Click(object sender, RoutedEventArgs e) =>
-        Open("https://github.com/freestylefly/WeChatBridge/issues/new");
+        Open("https://github.com/tluo-github/WeChatKB/issues/new");
 }

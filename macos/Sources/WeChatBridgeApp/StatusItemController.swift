@@ -13,14 +13,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
     private let model: AppModel
     private let openSettings: (SettingsTab) -> Void
+    private let checkForUpdates: () -> Void
     private let menu = NSMenu()
 
     init(
         model: AppModel,
-        openSettings: @escaping (SettingsTab) -> Void
+        openSettings: @escaping (SettingsTab) -> Void,
+        checkForUpdates: @escaping () -> Void = {}
     ) {
         self.model = model
         self.openSettings = openSettings
+        self.checkForUpdates = checkForUpdates
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
 
@@ -74,6 +77,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         menu.addItem(item(L10n.text("设置…"), key: ",") { [weak self] in self?.openSettings(.general) })
+        menu.addItem(item(L10n.text("检查更新…")) { [weak self] in self?.checkForUpdates() })
         menu.addItem(item(L10n.text("关于 WeChatBridge…")) { [weak self] in self?.openSettings(.about) })
         menu.addItem(.separator())
         menu.addItem(item(L10n.text("退出 WeChatBridge"), key: "q") { NSApp.terminate(nil) })

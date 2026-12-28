@@ -191,8 +191,10 @@
                     <TextBlock x:Name="VersionText" Margin="0,3,0,0" FontSize="12"
                                Foreground="{StaticResource InkSecondaryColor}" />
                 </StackPanel>
-                <Button Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0"
-                        Style="{StaticResource SettingsButton}" Click="OpenProject_Click"><Button.Content><loc:Loc Key="访问项目"/></Button.Content></Button>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <Button Style="{StaticResource SettingsButton}" Click="CheckUpdates_Click"><Button.Content><loc:Loc Key="检查更新…"/></Button.Content></Button>
+                    <Button Margin="8,0,0,0" Style="{StaticResource SettingsButton}" Click="OpenProject_Click"><Button.Content><loc:Loc Key="访问项目"/></Button.Content></Button>
+                </StackPanel>
             </Grid>
             <Border Height="1" Background="{StaticResource StrokeSoftColor}" Margin="0,14" />
             <Grid>

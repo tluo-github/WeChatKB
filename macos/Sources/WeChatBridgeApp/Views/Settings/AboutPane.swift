@@ -24,12 +24,21 @@ enum AppVersion {
 }
 
 struct AboutPane: View {
+    @ObservedObject private var updater = AppUpdater.shared
     @State private var showingLicenses = false
     @State private var hoveringLicenses = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             appHeader
+            divider
+
+            aboutSection(title: L10n.text("软件更新"), systemImage: "arrow.triangle.2.circlepath") {
+                paragraph(L10n.text("仅在手动点击「检查更新…」时直连在音闻官网（zaiyinwen.com）查询新版；下载后会校验 SHA-256、签名与 Apple 公证。"))
+                updateControls
+            }
+            .padding(.vertical, Space.xl)
+
             divider
 
             aboutSection(title: L10n.text("名字由来"), systemImage: "drop") {
@@ -40,7 +49,7 @@ struct AboutPane: View {
             divider
 
             aboutSection(title: L10n.text("本地隐私保障"), systemImage: "lock.shield") {
-                paragraph(L10n.text("纯本地离线运行，不包含任何联网请求、云端账号或自动更新，聊天记录与附件只保存在本机。"))
+                paragraph(L10n.text("日常使用纯本地离线运行，不包含云端账号或后台自动联网，聊天记录与附件只保存在本机；仅手动检查更新时连接在音闻官网。"))
             }
             .padding(.vertical, Space.xl)
 
@@ -90,6 +99,67 @@ struct AboutPane: View {
             }
         }
         .padding(.bottom, Space.xl)
+    }
+
+    private var updateControls: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(spacing: Space.m) {
+                Button(L10n.text("检查更新…")) {
+                    Task { @MainActor in
+                        await updater.check()
+                    }
+                }
+                .buttonStyle(SettingsActionButtonStyle(primary: true, width: nil))
+                .disabled(updater.isBusy)
+                .accessibilityIdentifier("about.check-updates")
+
+                Button(L10n.text("打开下载页")) {
+                    NSWorkspace.shared.open(AppUpdater.defaultDownloadPageURL)
+                }
+                .buttonStyle(SettingsActionButtonStyle(width: nil))
+                .accessibilityIdentifier("about.download-page")
+            }
+
+            if case .downloading(let progress) = updater.phase {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let progress {
+                        ProgressView(value: progress, total: 1.0)
+                            .frame(maxWidth: 360)
+                    } else {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    if let status = updater.statusText {
+                        Text(status)
+                            .font(Typo.paneCaption)
+                            .foregroundStyle(Theme.inkSecondary)
+                    }
+                }
+            } else if let status = updater.statusText {
+                HStack(spacing: Space.s) {
+                    if updater.isBusy {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Text(status)
+                        .font(Typo.paneCaption)
+                        .foregroundStyle(updaterStatusColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: 620, alignment: .leading)
+            }
+        }
+    }
+
+    private var updaterStatusColor: Color {
+        switch updater.phase {
+        case .failed:
+            return Theme.warning
+        case .upToDate:
+            return Theme.brandPrimary
+        default:
+            return Theme.inkSecondary
+        }
     }
 
     private var divider: some View {

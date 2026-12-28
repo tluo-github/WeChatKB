@@ -9,6 +9,7 @@ struct GeneralPane: View {
     @ObservedObject var screenRecording: ScreenRecordingAuthorization
     let actions: SettingsActions
 
+    @ObservedObject private var updater = AppUpdater.shared
     @StateObject private var entries = ShareEntryProbe()
     @State private var accessibilityRequested = false
     @State private var screenRecordingRequested = false
@@ -87,7 +88,7 @@ struct GeneralPane: View {
                     GeneralSettingRow(
                         systemImage: "lock.shield",
                         title: L10n.text("隐私模式"),
-                        detail: L10n.text("纯本地离线运行，不联网、不上传任何聊天数据。")
+                        detail: L10n.text("日常纯本地离线运行，不上传聊天数据；仅手动检查更新时连接在音闻官网。")
                     ) {
                         StatusPill(text: L10n.text("离线本地"), tone: .live)
                     }
@@ -98,9 +99,17 @@ struct GeneralPane: View {
                     GeneralSettingRow(
                         systemImage: "info.circle",
                         title: L10n.text("当前版本"),
-                        subtitle: AppVersion.short + " (" + AppVersion.build + ")"
+                        subtitle: AppVersion.short + " (" + AppVersion.build + ")",
+                        detail: updater.isBusy ? updater.statusText : nil
                     ) {
-                        EmptyView()
+                        Button(L10n.text("检查更新…")) {
+                            Task { @MainActor in
+                                await updater.check()
+                            }
+                        }
+                        .buttonStyle(SettingsActionButtonStyle(width: nil))
+                        .disabled(updater.isBusy)
+                        .accessibilityIdentifier("general.check-updates")
                     }
                     .padding(.vertical, 11)
 

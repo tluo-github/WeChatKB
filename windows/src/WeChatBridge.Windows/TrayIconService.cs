@@ -29,6 +29,7 @@ public static class TrayMenu
         OpenInbox,
         Collections,
         Settings,
+        CheckForUpdates,
         About,
         Quit,
     }
@@ -43,8 +44,7 @@ public static class TrayMenu
     /// <summary>
     /// The whole menu, top to bottom. The window toggle leads because a tray
     /// app's first job is to reach the window; the rest follows the macOS menu
-    /// (最近记录 ▸, actions, 退出). macOS keeps 检查更新… here; Windows has no
-    /// updater yet, so the slot is simply absent.
+    /// (最近记录 ▸, actions, 检查更新…, 退出).
     /// </summary>
     public static IReadOnlyList<Entry> Build(
         IReadOnlyList<ReadyBatch> batches,
@@ -60,6 +60,7 @@ public static class TrayMenu
             new Entry(null),
             new Entry(L10n.Text("打开 Inbox"), Action: Command.OpenInbox),
             new Entry(L10n.Text("设置…"), Action: Command.Settings),
+            new Entry(L10n.Text("检查更新…"), Action: Command.CheckForUpdates),
             new Entry(L10n.Text("关于微信流…"), Action: Command.About),
             new Entry(null),
             new Entry(L10n.Text("退出微信流"), Action: Command.Quit),
@@ -136,6 +137,7 @@ public sealed class TrayIconService : IDisposable
     private readonly MainViewModel _model;
     private readonly Func<MainWindow?> _window;
     private readonly Action _quit;
+    private readonly Action? _checkForUpdates;
     private readonly HwndSource _source;
     private readonly IntPtr _hwnd;
     private readonly IntPtr _icon;
@@ -160,11 +162,12 @@ public sealed class TrayIconService : IDisposable
     /// delegate so a future close-to-tray mode can hand back a new window
     /// instead of a stale reference.
     /// </summary>
-    public TrayIconService(MainViewModel model, Func<MainWindow?> window, Action quit)
+    public TrayIconService(MainViewModel model, Func<MainWindow?> window, Action quit, Action? checkForUpdates = null)
     {
         _model = model;
         _window = window;
         _quit = quit;
+        _checkForUpdates = checkForUpdates;
 
         // A real top-level window kept hidden off-screen — NOT HWND_MESSAGE:
         // message-only windows can never be foreground, and TrackPopupMenuEx
@@ -288,6 +291,7 @@ public sealed class TrayIconService : IDisposable
             case TrayMenu.Command.Collections: _model.ShowCollection(); break;
             case TrayMenu.Command.OpenInbox: _model.RevealInbox(); break;
             case TrayMenu.Command.Settings: OpenTab(AppTab.General); break;
+            case TrayMenu.Command.CheckForUpdates: _checkForUpdates?.Invoke(); break;
             case TrayMenu.Command.About: OpenTab(AppTab.About); break;
             case TrayMenu.Command.Quit: _quit(); break;
         }

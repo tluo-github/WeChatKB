@@ -33,6 +33,7 @@ public partial class App : Application
     private InboxPaths? _paths;
     private MainViewModel? _model;
     private TrayIconService? _tray;
+    private UpdateWindow? _updateWindow;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -71,7 +72,7 @@ public partial class App : Application
         MainWindow = window;
         // The tray exists in every instance — it is the resident process's
         // only chrome when the window is hidden.
-        _tray = new TrayIconService(model, () => window, Shutdown);
+        _tray = new TrayIconService(model, () => window, Shutdown, OpenUpdateWindow);
         // Closing the window hides it to the tray; the share relay must stay
         // resident, so only the tray's 退出 really ends the process.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -118,6 +119,39 @@ public partial class App : Application
         }
         if (_model is not null)
             new OnboardingWindow(_model, store) { Owner = MainWindow }.Show();
+    }
+
+    /// <summary>手动打开「检查更新」窗口；已打开时直接激活前置。</summary>
+    public void OpenUpdateWindow()
+    {
+        if (_updateWindow is { IsLoaded: true } existing)
+        {
+            if (existing.WindowState == WindowState.Minimized)
+                existing.WindowState = WindowState.Normal;
+            existing.Activate();
+            existing.Focus();
+            return;
+        }
+        var window = new UpdateWindow();
+        if (MainWindow is { IsVisible: true } owner)
+            window.Owner = owner;
+        else
+            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_updateWindow, window))
+                _updateWindow = null;
+        };
+        _updateWindow = window;
+        window.Show();
+    }
+
+    /// <summary>更新安装前释放托盘图标并优雅退出。</summary>
+    public void QuitForUpdate()
+    {
+        _tray?.Dispose();
+        _tray = null;
+        Shutdown();
     }
 
     protected override void OnExit(ExitEventArgs e)

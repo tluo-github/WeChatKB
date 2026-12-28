@@ -37,13 +37,16 @@ public partial class GeneralPane : UserControl
     private void RestartOnboarding_Click(object sender, RoutedEventArgs e) =>
         (Application.Current as App)?.RestartOnboarding();
 
+    private void CheckUpdates_Click(object sender, RoutedEventArgs e) =>
+        (Application.Current as App)?.OpenUpdateWindow();
+
     private void OpenProject_Click(object sender, RoutedEventArgs e)
     {
         try
         {
             Process.Start(new ProcessStartInfo
             {
-                FileName = "https://github.com/freestylefly/WeChatBridge",
+                FileName = "https://github.com/tluo-github/WeChatKB",
                 UseShellExecute = true,
             });
         }

@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
-        app.mainMenu = makeMainMenu()
+        app.mainMenu = makeMainMenu(delegate: delegate)
         app.run()
     }
 
@@ -36,11 +36,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `nil`, so the responder chain decides what they do, and autoenabling
     /// keeps them dimmed when nothing answers — an accessory app's menu is
     /// consulted for key equivalents even though it never owns the menu bar.
-    private static func makeMainMenu() -> NSMenu {
+    private static func makeMainMenu(delegate: AppDelegate) -> NSMenu {
         let mainMenu = NSMenu()
 
         let appName = (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String) ?? "WeChatBridge"
+        let checkUpdatesItem = item(L10n.text("检查更新…"), #selector(AppDelegate.checkForUpdates(_:)), "")
+        checkUpdatesItem.target = delegate
         mainMenu.addItem(submenu(appName, items: [
+            checkUpdatesItem,
+            .separator(),
             item(L10n.text("隐藏 WeChatBridge"), #selector(NSApplication.hide(_:)), "h"),
             item(L10n.text("隐藏其他"), #selector(NSApplication.hideOtherApplications(_:)), "h", modifiers: [.command, .option]),
             item(L10n.text("显示全部"), #selector(NSApplication.unhideAllApplications(_:)), ""),
@@ -218,9 +222,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         }
 
+        AppUpdater.shared.showAboutPane = { [weak self] in
+            self?.openMainWindow(.about)
+        }
+
         statusItem = StatusItemController(
             model: model,
-            openSettings: { [weak self] tab in self?.openMainWindow(tab) }
+            openSettings: { [weak self] tab in self?.openMainWindow(tab) },
+            checkForUpdates: { [weak self] in self?.triggerCheckForUpdates() }
         )
         model.start()
         model.reload()
@@ -354,6 +363,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// which fires `applicationDidBecomeActive` and opens the guide on a first
     /// run. Letting a named pane through would therefore put two windows on
     /// screen for one click, not one.
+    @objc func checkForUpdates(_ sender: Any?) {
+        triggerCheckForUpdates()
+    }
+
+    private func triggerCheckForUpdates() {
+        Task { @MainActor in
+            await AppUpdater.shared.check()
+        }
+    }
+
     func openMainWindow(_ tab: SettingsTab? = nil) {
         guard settingsWindow != nil else {
             pendingSettingsTab = tab ?? .general
